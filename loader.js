@@ -4,7 +4,7 @@
   const old = document.getElementById(DOCK_ID);
   if (old) { old.style.display = 'flex'; return; }
 
-  const CFG_KEY = 'al_muhid_cfg_v151';
+  const CFG_KEY = 'al_muhid_cfg_v17';
   const DEF = {
     theme: 'sunset', bgImg: '', autoSync: true,
     post: '2270', addr: '',
@@ -31,6 +31,7 @@
   const norm = s => bn2en(s).replace(/[\*:：|।,\-\(\)]/g,' ').replace(/\s+/g,' ').trim().toLowerCase();
   const wait = ms => new Promise(r => setTimeout(r, ms));
   const isVis = el => !!(el && el.getClientRects().length > 0 && getComputedStyle(el).visibility !== 'hidden' && getComputedStyle(el).display !== 'none');
+  const inDock = el => !!(el && el.closest && el.closest('#' + DOCK_ID));
 
   const fireAll = e => ['focus','input','change','blur'].forEach(t => {
     try { e.dispatchEvent(new Event(t, { bubbles: true, composed: true })); } catch {}
@@ -70,46 +71,43 @@
     if (el.id) { try { const l = document.querySelector(`label[for="${CSS.escape(el.id)}"]`); if (l) parts.push(l.innerText); } catch {} }
     if (el.getAttribute('aria-label')) parts.push(el.getAttribute('aria-label'));
     if (el.placeholder) parts.push(el.placeholder);
-    const addPrev = n => { if (n && n.innerText && n.innerText.trim().length && n.innerText.length < 120 && !n.querySelector('input,select,textarea')) parts.push(n.innerText); };
+    if (el.name) parts.push(el.name);
+    const addPrev = n => {
+      if (n && n.innerText && n.innerText.trim().length && n.innerText.length < 140 && !n.querySelector('input,select,textarea')) parts.push(n.innerText);
+    };
     addPrev(el.previousElementSibling);
     if (el.parentElement) {
       addPrev(el.parentElement.previousElementSibling);
       const lab = el.parentElement.querySelector(':scope > label, :scope > .form-label, :scope > legend');
       if (lab) parts.push(lab.innerText);
+      let sib = el.parentElement.previousElementSibling;
+      if (sib) addPrev(sib);
     }
     let cur = el, d = 0;
-    while (cur && d < 2) {
+    while (cur && d < 3) {
       const par = cur.parentElement; if (!par) break;
       let sib = cur.previousElementSibling, c = 0;
       while (sib && c < 2) { addPrev(sib); sib = sib.previousElementSibling; c++; }
+      const lab2 = par.querySelector(':scope > label, :scope > .form-label, :scope > legend');
+      if (lab2) parts.push(lab2.innerText);
       cur = par; d++;
     }
     return norm(parts.join(' '));
   };
 
   const isExcludedInput = el => {
-    if (!el || el.closest('#' + DOCK_ID)) return true;
+    if (!el || inDock(el)) return true;
     if (el.closest('aside,nav,[class*="sidebar"],[class*="sidenav"],[role="navigation"]')) return true;
     const tx = getFieldLabel(el);
     if (/(ভাতা কার্যক্রম|ডাটা কার্যক্রম)/.test(tx)) return true;
     return false;
   };
 
-  const getStepVisibleInputs = () => {
-    const texts = [...document.querySelectorAll('input[type="text"],input[type="number"],input:not([type]),select,textarea')]
-      .filter(el => isVis(el) && !isExcludedInput(el));
-    const radios = [...document.querySelectorAll('input[type="radio"]')]
-      .filter(el => isVis(el) && !isExcludedInput(el));
-    const checkboxes = [...document.querySelectorAll('input[type="checkbox"]')]
-      .filter(el => isVis(el) && !isExcludedInput(el));
-    return { texts, radios, checkboxes };
-  };
-
   const getPopupOptionElements = anchorEl => {
     const out = [];
     const seen = new Set();
     const add = el => {
-      if (!el || seen.has(el) || !isVis(el) || el.closest('#' + DOCK_ID)) return;
+      if (!el || seen.has(el) || !isVis(el) || inDock(el)) return;
       const txt = (el.innerText || '').trim();
       if (!txt || txt.length > 90) return;
       if (el.querySelector('input,select,textarea')) return;
@@ -124,12 +122,12 @@
     const rect = anchorEl.getBoundingClientRect();
     const cands = [...document.querySelectorAll('[role="listbox"],[role="menu"],.ant-select-dropdown,[class*="dropdown"],[class*="popup"],[class*="menu"],[class*="overlay"],[class*="portal"],[class*="listbox"],[class*="options"]')]
       .filter(el => {
-        if (!isVis(el) || el.closest('#' + DOCK_ID)) return false;
+        if (!isVis(el) || inDock(el)) return false;
         const r = el.getBoundingClientRect();
         return r.width > 20 && r.height > 10 && r.width < 900 && r.height < 800;
       });
     [...document.querySelectorAll('body *')].forEach(el => {
-      if (!isVis(el) || el.closest('#' + DOCK_ID)) return;
+      if (!isVis(el) || inDock(el)) return;
       const cs = getComputedStyle(el);
       if ((cs.position === 'absolute' || cs.position === 'fixed') && (parseInt(cs.zIndex || '0', 10) || 0) >= 50) {
         const r = el.getBoundingClientRect();
@@ -165,7 +163,7 @@
     try { el.scrollIntoView({ block: 'center' }); } catch {}
     await wait(60);
 
-    const ctrl = el.closest('[class*="select-selector"],[class*="select"],[role="combobox"],[class*="control"]') || el.parentElement || el;
+    const ctrl = el.closest('.ant-select-selector,[class*="select-selector"],[class*="select"],[role="combobox"],[class*="control"]') || el.parentElement || el;
     dispatchClick(ctrl);
     if (ctrl !== el) try { el.focus(); } catch {}
 
@@ -185,9 +183,9 @@
     }
 
     if (options.length) {
-      let exact = options.filter(o => o.text === trg);
-      let partial = options.filter(o => o.text.includes(trg) || trg.includes(o.text));
-      let list = exact.length ? exact : partial;
+      const exact = options.filter(o => o.text === trg);
+      const partial = options.filter(o => o.text.includes(trg) || trg.includes(o.text));
+      const list = exact.length ? exact : partial;
       if (list.length) {
         list.sort((a, b) => a.text.length - b.text.length);
         let clickEl = list[0].el;
@@ -195,7 +193,9 @@
         if (optAnc) clickEl = optAnc;
         try { clickEl.scrollIntoView({ block: 'nearest' }); } catch {}
         dispatchClick(clickEl);
-        await wait(160);
+        await wait(140);
+        try { el.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', keyCode: 27, bubbles: true })); } catch {}
+        try { el.blur(); } catch {}
         return true;
       }
     }
@@ -209,12 +209,12 @@
       if (desc && desc.set) desc.set.call(el, targetStr);
       el.dispatchEvent(new Event('input', { bubbles: true, composed: true }));
       el.dispatchEvent(new Event('change', { bubbles: true, composed: true }));
-      await wait(350);
+      await wait(300);
       options = getPopupOptionElements(el);
       const m = options.find(o => o.text.includes(trg));
-      if (m) { dispatchClick(m.el); await wait(150); return true; }
+      if (m) { dispatchClick(m.el); await wait(120); try { el.blur(); } catch {} return true; }
       try { el.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', code: 'Enter', keyCode: 13, which: 13, bubbles: true })); } catch {}
-      await wait(120);
+      await wait(100);
     } catch {}
     return false;
   };
@@ -222,7 +222,7 @@
   const pickCheck = lbl => {
     const t = norm(lbl);
     const labels = [...document.querySelectorAll('label,span,td,div')]
-      .filter(x => isVis(x) && !x.closest('#' + DOCK_ID) && norm(x.innerText).includes(t) && norm(x.innerText).length < 100);
+      .filter(x => isVis(x) && !inDock(x) && norm(x.innerText).includes(t) && norm(x.innerText).length < 100);
     for (const l of labels) {
       let c = l.querySelector('input[type="checkbox"]');
       if (!c && l.getAttribute('for')) {
@@ -265,18 +265,30 @@
     }
     const gm = txt.match(/নারী|মহিলা|female|মেয়ে|পুরুষ|male|ছেলে/i);
     if (gm) out.gender = /নারী|মহিলা|female|মেয়ে/i.test(gm[0]) ? 'নারী' : 'পুরুষ';
+
     const lines = txt.split(/\r?\n/).map(x => x.trim()).filter(Boolean);
     for (const l of lines) {
       const val = l.split(/[:：]/).slice(1).join(':').trim();
       if (!val) continue;
-      if (/পিতা|father/i.test(l)) { if (/[\u0980-\u09FF]/.test(val)) out.faBn = val; else out.faEn = val; }
-      else if (/মাতা|mother/i.test(l)) { if (/[\u0980-\u09FF]/.test(val)) out.moBn = val; else out.moEn = val; }
-      else if (/নাম|name/i.test(l) && !/পিতা|মাতা|father|mother/i.test(l)) {
-        if (/[\u0980-\u09FF]/.test(val)) out.bn = val; else out.en = val;
+      if (/পিতা|father/i.test(l)) {
+        if (/ইংরেজি|english/i.test(l) || (!/[\u0980-\u09FF]/.test(val) && /[A-Za-z]/.test(val))) out.faEn = val;
+        else out.faBn = val;
+      } else if (/মাতা|mother/i.test(l)) {
+        if (/ইংরেজি|english/i.test(l) || (!/[\u0980-\u09FF]/.test(val) && /[A-Za-z]/.test(val))) out.moEn = val;
+        else out.moBn = val;
+      } else if (/নাম|name/i.test(l) && !/পিতা|মাতা|father|mother/i.test(l)) {
+        if (/ইংরেজি|english/i.test(l) || (!/[\u0980-\u09FF]/.test(val) && /[A-Za-z]/.test(val))) out.en = val;
+        else out.bn = val;
       }
     }
-    if (!out.bn) { const b = lines.find(l => /[\u0980-\u09FF]{3,}/.test(l) && !/পিতা|মাতা|নাম|ঠিকানা/i.test(l)); if (b) out.bn = b.replace(/^(নাম|name)[:：\s]*/i, '').trim(); }
-    if (!out.en) { const e = lines.find(l => /^[A-Za-z\s.]{4,}$/.test(l)); if (e) out.en = e.trim(); }
+    if (!out.bn) {
+      const b = lines.find(l => /[\u0980-\u09FF]{3,}/.test(l) && !/পিতা|মাতা|নাম|ঠিকানা/i.test(l));
+      if (b) out.bn = b.replace(/^(নাম|name)[:：\s]*/i, '').trim();
+    }
+    if (!out.en) {
+      const e = lines.find(l => /^[A-Za-z\s.]{4,}$/.test(l));
+      if (e) out.en = e.trim();
+    }
     out.idType = (out.nid && out.nid.length >= 15 && /^[12]\d{3}/.test(out.nid)) ? '2' : '1';
     return out;
   };
@@ -385,7 +397,7 @@
       const lit = c.lit || getLitFromEdu(edu);
       let occ = c.occ || (idx === 1 ? 'গৃহিণী' : 'বেকার');
       let health = (age !== null && age < 5) ? 'সম্পূর্ণ অক্ষম' : 'কর্মক্ষম';
-      let income = '0';
+      let income = '';
 
       if (idx === 1) {
         if (age !== null && age < 60) {
@@ -471,98 +483,201 @@
 
     saveCfg();
   };
-const detectStep = () => {
-    const T = document.body.innerText || '';
-    if (/সদস্য\s*[-–]?\s*[১1]/.test(T) && /জীবিকা|পেশা/.test(T)) return 8;
-    if (/অর্থ ব্যবহার/.test(T) && /খাদ্য/.test(T)) return 9;
-    if (/নৃগোষ্ঠী/.test(T) && /রান্নাঘর/.test(T)) return 7;
-    if (/ব্যাংক/.test(T) && /শাখা/.test(T) && !/সদস্য\s*[-–]?\s*[১1]/.test(T)) return 6;
-    if (/পরিবারে পুরুষ সদস্য/.test(T) && /হিজড়া সদস্য/.test(T)) return 5;
-    if (/যোগাযোগের তথ্য/.test(T) && /পোস্ট কোড/.test(T)) return 4;
-    if (/ছবি/.test(T) && /সনাক্তকরণ/.test(T)) return 3;
-    if (/যাচাইকরণ/.test(T) && /জাতীয় পরিচিতি নম্বর/.test(T)) return 1;
-    if (/পিতার নাম \(বাংলা\)/.test(T) && /বৈবাহিক অবস্থা/.test(T)) return 2;
+  const findPortalHeader = keyList => {
+    const ks = keyList.map(norm);
+    const els = [...document.querySelectorAll('div,span,h1,h2,h3,h4,h5,h6,p,strong,section')].filter(el => {
+      if (!isVis(el) || inDock(el)) return false;
+      const t = norm(el.innerText || '');
+      return t.length > 0 && t.length < 50 && ks.some(k => t === k || t.includes(k));
+    });
+    return els.sort((a,b) => (a.innerText||'').length - (b.innerText||'').length)[0] || null;
+  };
+
+  const detectStep = () => {
+    if (findPortalHeader(['সদস্য - ১','সদস্য - ২','সদস্য ১','সদস্য ২'])) return 8;
+    if (findPortalHeader(['অর্থ ব্যবহার']) && findPortalHeader(['খাদ্য ও পরিবারের'])) return 9;
+    if (findPortalHeader(['যোগ্যতার অন্যান্য তথ্য'])) return 7;
+    if (findPortalHeader(['ব্যাংক/এমএফএস','ব্যাংক শাখার নাম'])) return 6;
+    if (findPortalHeader(['ফ্যামিলি কার্ড অনুযায়ী বিস্তারিত'])) return 5;
+    if (findPortalHeader(['যোগাযোগের তথ্য']) && findPortalHeader(['পোস্ট কোড'])) return 4;
+    if (findPortalHeader(['ছবি ও সনাক্তকরণ'])) return 3;
+    if (findPortalHeader(['যাচাইকরণের ধরন','যাচাইকরণ']) && findPortalHeader(['জাতীয় পরিচিতি নম্বর'])) return 1;
+    if (findPortalHeader(['ব্যক্তিগত তথ্য']) && findPortalHeader(['বৈবাহিক অবস্থা'])) return 2;
     return cfg.activeStep || 1;
+  };
+
+  const getSectionContainer = step => {
+    const headerMap = {
+      1: ['যাচাইকরণ'], 2: ['ব্যক্তিগত তথ্য'], 4: ['যোগাযোগের তথ্য'],
+      5: ['ফ্যামিলি কার্ড অনুযায়ী বিস্তারিত'], 6: ['ব্যাংক/এমএফএস','ব্যাংক তথ্য'],
+      7: ['যোগ্যতার অন্যান্য তথ্য'], 9: ['অর্থ ব্যবহার']
+    };
+    const head = findPortalHeader(headerMap[step] || []);
+    if (!head) return null;
+    let cur = head.parentElement, guard = 0;
+    while (cur && cur !== document.body && guard < 6) {
+      const ctrls = [...cur.querySelectorAll('input[type="text"],input[type="number"],select')].filter(el => isVis(el) && !inDock(el) && !isExcludedInput(el));
+      if (ctrls.length >= 2) return cur;
+      cur = cur.parentElement; guard++;
+    }
+    return head.parentElement || null;
+  };
+
+  const getControlsIn = root => {
+    if (!root) return { texts: [], radios: [], checkboxes: [] };
+    const texts = [...root.querySelectorAll('input[type="text"],input[type="number"],input:not([type]),select,textarea')]
+      .filter(el => isVis(el) && !inDock(el) && !isExcludedInput(el));
+    const radios = [...root.querySelectorAll('input[type="radio"]')].filter(el => isVis(el) && !inDock(el));
+    const checkboxes = [...root.querySelectorAll('input[type="checkbox"]')].filter(el => isVis(el) && !inDock(el));
+    return { texts, radios, checkboxes };
   };
 
   const fillStep1 = async () => {
     const m = cfg.members[1] || {};
-    const { texts, radios } = getStepVisibleInputs();
-    const r = radios.find(x => x.value === '1' && /এনআইডি|জাতীয় পরিচিতি/.test(norm(x.closest('label,div')?.innerText || '')))
-      || radios.find(x => x.value === '1');
-    if (r && !r.checked) { r.click(); fireAll(r); }
-    if (m.bn && texts[0]) setText(texts[0], m.bn);
-    if (m.en && texts[1]) setText(texts[1], m.en);
-    if (m.nid && texts[2]) setText(texts[2], m.nid);
-    if (m.dob && texts[3]) setText(texts[3], m.dob);
-    if (texts[4]) await setDrop(texts[4], m.gender || 'নারী');
+    const bhataInput = [...document.querySelectorAll('input,select')].find(el => isVis(el) && !inDock(el) && /ভাতা কার্যক্রম|ডাটা কার্যক্রম/.test(getFieldLabel(el)));
+    if (bhataInput) { await setDrop(bhataInput, 'ফ্যামিলি কার্ড'); await wait(200); }
+
+    const sec = getSectionContainer(1) || document.body;
+    const { texts, radios } = getControlsIn(sec);
+    const nidR = radios.find(r => r.value === '1') || radios[0];
+    if (nidR && !nidR.checked) { nidR.click(); fireAll(nidR); }
+
+    const byLabel = (re) => texts.find(el => re.test(getFieldLabel(el)));
+    const elBn = byLabel(/বাংলা|bangla/i) || texts[0];
+    const elEn = byLabel(/ইংরেজি|english/i) || texts[1];
+    const elNid = byLabel(/পরিচিতি|এনআইডি|nid/i) || texts[2];
+    const elDob = byLabel(/জন্ম তারিখ|dob/i) || texts[3];
+    const elGen = byLabel(/লিঙ্গ|gender/i) || texts[4];
+
+    if (elBn && m.bn) setText(elBn, m.bn);
+    if (elEn && m.en) setText(elEn, m.en);
+    if (elNid && m.nid) setText(elNid, m.nid);
+    if (elDob && m.dob) setText(elDob, m.dob);
+    if (elGen) await setDrop(elGen, m.gender || 'নারী');
   };
 
   const fillStep2 = async () => {
     const m = cfg.members[1] || {};
-    const { texts } = getStepVisibleInputs();
-    if (m.faBn && texts[0]) setText(texts[0], m.faBn);
-    if (m.faEn && texts[1]) setText(texts[1], m.faEn);
-    if (m.moBn && texts[2]) setText(texts[2], m.moBn);
-    if (m.moEn && texts[3]) setText(texts[3], m.moEn);
+    const sec = getSectionContainer(2) || document.body;
+    const { texts } = getControlsIn(sec);
+    const byLabel = (re) => texts.find(el => re.test(getFieldLabel(el)));
+
+    const faBn = byLabel(/পিতা.*বাংলা|বাংলা.*পিতা/);
+    const faEn = byLabel(/পিতা.*ইংরেজি|ইংরেজি.*পিতা/);
+    const moBn = byLabel(/মাতা.*বাংলা|বাংলা.*মাতা/);
+    const moEn = byLabel(/মাতা.*ইংরেজি|ইংরেজি.*মাতা/);
+    const mar = byLabel(/বৈবাহিক/);
+    const rel = byLabel(/ধর্ম/);
+    const nat = byLabel(/জাতীয়তা/);
+    const ageEl = byLabel(/বয়স/);
+
+    if (faBn && m.faBn) setText(faBn, m.faBn);
+    if (faEn && m.faEn) setText(faEn, m.faEn);
+    if (moBn && m.moBn) setText(moBn, m.moBn);
+    if (moEn && m.moEn) setText(moEn, m.moEn);
     await wait(120);
-    if (texts[5]) await setDrop(texts[5], m.marital || cfg.mar);
+    if (mar) await setDrop(mar, m.marital || cfg.mar);
     await wait(160);
-    if (texts[6]) await setDrop(texts[6], m.religion || cfg.rel);
-    if (texts[7] && !texts[7].value.trim()) setText(texts[7], 'বাংলাদেশী');
-    if (texts[8] && m.age && !texts[8].value.trim()) setText(texts[8], String(m.age));
+    if (rel) await setDrop(rel, m.religion || cfg.rel);
+    if (nat && !nat.value.trim()) setText(nat, 'বাংলাদেশী');
+    if (ageEl && m.age && !ageEl.value.trim()) setText(ageEl, String(m.age));
   };
 
   const fillStep4 = async () => {
-    const { texts } = getStepVisibleInputs();
-    const vals = [cfg.div, cfg.dist, cfg.areaType, cfg.upazila, cfg.subLoc, cfg.pourashava, cfg.ward];
-    for (let i = 0; i < vals.length; i++) {
-      if (texts[i]) { await setDrop(texts[i], vals[i]); await wait(300); }
+    const sec = getSectionContainer(4) || document.body;
+    const { texts } = getControlsIn(sec);
+    const byLabel = (re) => texts.find(el => re.test(getFieldLabel(el)));
+
+    const items = [
+      [/বিভাগ/, cfg.div],
+      [/জেলা/, cfg.dist],
+      [/এলাকার ধরন/, cfg.areaType],
+      [/উপজেলা/, cfg.upazila],
+      [/সাব লোকেশন/, cfg.subLoc],
+      [/পৌরসভা/, cfg.pourashava],
+      [/ওয়ার্ড|ওয়ার্ড/, cfg.ward]
+    ];
+    for (const [re, val] of items) {
+      const el = byLabel(re);
+      if (el && val) { await setDrop(el, val); await wait(280); }
     }
-    if (texts[7]) setText(texts[7], cfg.post || '2270');
+    const postEl = byLabel(/পোস্ট কোড/);
+    if (postEl) setText(postEl, cfg.post || '2270');
+    // দ্বিতীয় ঠিকানা ব্লকের "একই ঠিকানা" চেকবক্স থাকলে টিক দেওয়া
+    const sameCheck = [...document.querySelectorAll('label,span,div')].find(el => isVis(el) && !inDock(el) && /একই|স্থায়ী ঠিকানা/.test(el.innerText || '') && (el.innerText||'').length < 60);
+    if (sameCheck) {
+      const cb = sameCheck.querySelector('input[type="checkbox"]') || sameCheck.closest('div,label')?.querySelector('input[type="checkbox"]');
+      if (cb && !cb.checked) { cb.click(); fireAll(cb); }
+    }
   };
 
   const fillStep5 = async () => {
-    const { texts } = getStepVisibleInputs();
-    const vals = [cfg.maleCount || '১', cfg.femaleCount || '১', '০', 'না', cfg.mfs || 'কোন হিসাব খোলা নাই', '০', '০', '০'];
-    for (let i = 0; i < vals.length; i++) {
-      if (texts[i]) { await setDrop(texts[i], vals[i]); await wait(220); }
+    const sec = getSectionContainer(5) || document.body;
+    const { texts } = getControlsIn(sec);
+    const byLabel = (re) => texts.find(el => re.test(getFieldLabel(el)));
+
+    const items = [
+      [/পুরুষ সদস্য/, cfg.maleCount || '১'],
+      [/নারী সদস্য/, cfg.femaleCount || '১'],
+      [/হিজড়া/, '০'],
+      [/সমাজসেবা|প্রশিক্ষণ|আর্থিক সুবিধা/, 'না'],
+      [/মোবাইল ব্যাংকিং|হিসাব নম্বর/, cfg.mfs || 'কোন হিসাব খোলা নাই'],
+      [/বিদেশে.*পুরুষ/, '০'],
+      [/বিদেশে.*মহিলা|বিদেশে.*নারী/, '০'],
+      [/বিদেশে.*হিজড়া/, '০']
+    ];
+    for (const [re, val] of items) {
+      const el = byLabel(re);
+      if (el) { await setDrop(el, val); await wait(220); }
     }
   };
 
   const fillStep6 = async () => {
-    const { texts } = getStepVisibleInputs();
-    let doneOwn = false, doneBr = false, doneBank = false;
-    for (const el of texts) {
-      const lb = getFieldLabel(el);
-      if (!doneOwn && /মালিকানা/.test(lb)) { await setDrop(el, cfg.own || 'নিজস্ব'); doneOwn = true; await wait(180); }
-      else if (!doneBank && /ব্যাংকের নাম/.test(lb)) { await setDrop(el, cfg.bank || 'সোনালী ব্যাংক'); doneBank = true; await wait(180); }
-      else if (!doneBr && /শাখা/.test(lb)) { await setDrop(el, cfg.branch || 'গৌরীপুর শাখা'); doneBr = true; await wait(180); }
-    }
-    if (!doneOwn && texts[0]) await setDrop(texts[0], cfg.own || 'নিজস্ব');
-    if (!doneBr && texts[1]) await setDrop(texts[1], cfg.branch || 'গৌরীপুর শাখা');
+    const sec = getSectionContainer(6) || document.body;
+    const { texts } = getControlsIn(sec);
+    const byLabel = (re) => texts.find(el => re.test(getFieldLabel(el)));
+
+    const ownEl = byLabel(/মালিকানা/);
+    const bankEl = byLabel(/ব্যাংকের নাম/);
+    const brEl = byLabel(/শাখা/);
+
+    if (ownEl) { await setDrop(ownEl, cfg.own || 'নিজস্ব'); await wait(180); }
+    if (bankEl && !bankEl.value.trim()) { await setDrop(bankEl, cfg.bank || 'সোনালী ব্যাংক'); await wait(180); }
+    if (brEl) { await setDrop(brEl, cfg.branch || 'গৌরীপুর শাখা'); await wait(180); }
   };
 
   const fillStep7 = async () => {
-    const { texts } = getStepVisibleInputs();
-    const vals = [
-      'না',
-      'জেলা পৌরসভা/উপজেলার পৌরসভা/যে কোন পৌরসভায়',
-      'নিজস্ব',
-      cfg.totalMembers || '৩',
-      cfg.childUnder18 || '০',
-      cfg.headAge || '৪১-৫৯ বছর',
-      cfg.headEdu || 'নিরক্ষর',
-      cfg.spouseEdu || 'স্বামী নেই/ প্রযোজ্য নয়',
-      'না', 'না',
-      'টিন/কাঠ', 'টিন/কাঠের', 'টিউবওয়েল',
-      'খড়/পাতা/তুষ/ভুষি', '০ কেজি',
-      'স্যানিটারি/ উন্নত ল্যাট্রিন', 'জাতীয় গ্রিড',
-      '০.৫০ একর বা তার কম', 'না', 'অকৃষি খাতে শ্রম', '০ কেজি',
-      en2bn(cfg.roomCount || '১')
+    const sec = getSectionContainer(7) || document.body;
+    const { texts } = getControlsIn(sec);
+    const byLabel = (re) => texts.find(el => re.test(getFieldLabel(el)));
+
+    const items = [
+      [/নৃগোষ্ঠী/, 'না'],
+      [/বাসস্থানটি|খানার অবস্থান/, 'জেলা পৌরসভা/উপজেলার পৌরসভা/যে কোন পৌরসভায়'],
+      [/ভূমির.*মালিকানা|বসতবাড়ির মালিকানা/, 'নিজস্ব'],
+      [/খানার সদস্য সংখ্যা/, cfg.totalMembers || '৩'],
+      [/খানার শিশু সংখ্যা|শিশু সদস্য/, cfg.childUnder18 || '০'],
+      [/খানার প্রধানের বয়স/, cfg.headAge || '৪১-৫৯ বছর'],
+      [/খানা প্রধানের শিক্ষা/, cfg.headEdu || 'নিরক্ষর'],
+      [/স্বামীর শিক্ষা/, cfg.spouseEdu || 'স্বামী নেই/ প্রযোজ্য নয়'],
+      [/পৃথক রান্নাঘর|পৃথক রান্নার/, 'না'],
+      [/পৃথক খাবার ঘর|পৃথক কক্ষ/, 'না'],
+      [/ছাদ/, 'টিন/কাঠ'],
+      [/দেয়াল/, 'টিন/কাঠের'],
+      [/পানির উৎস/, 'টিউবওয়েল'],
+      [/জ্বালানি/, 'খড়/পাতা/তুষ/ভুষি'],
+      [/এলপিজি/, '০ কেজি'],
+      [/পায়খানা|টয়লেট/, 'স্যানিটারি/ উন্নত ল্যাট্রিন'],
+      [/বিদ্যুৎ/, 'জাতীয় গ্রিড'],
+      [/জমির পরিমাণ|জমির পরিমান/, '০.৫০ একর বা তার কম'],
+      [/বিদেশ থেকে অর্থ|বিদেশ থাকে অর্থ/, 'না'],
+      [/শ্রম/, 'অকৃষি খাতে শ্রম'],
+      [/ডিজেল/, '০ কেজি'],
+      [/মোট রুমের সংখ্যা|রুমের সংখ্যা/, en2bn(cfg.roomCount || '১')]
     ];
-    for (let i = 0; i < vals.length && i < texts.length; i++) {
-      if (texts[i]) { await setDrop(texts[i], vals[i]); await wait(180); }
+    for (const [re, val] of items) {
+      const el = byLabel(re);
+      if (el) { await setDrop(el, val); await wait(160); }
     }
     if (cfg.floor === 'ঢালাই' || cfg.floor === 'উভয়') pickCheck('ঢালাই');
     if (cfg.floor === 'মাটি' || cfg.floor === 'উভয়') pickCheck('মাটি');
@@ -574,51 +689,85 @@ const detectStep = () => {
     const vals = hasStudent
       ? [1000, 200, 200, 300, 500, 0, 200, 100, 0]
       : [1200, 200, 0, 300, 500, 0, 200, 100, 0];
-    const nums = [...document.querySelectorAll('input[type="number"]')]
-      .filter(el => isVis(el) && !isExcludedInput(el));
+    const sec = getSectionContainer(9) || document.body;
+    const nums = [...sec.querySelectorAll('input[type="number"],input[type="text"]')]
+      .filter(el => isVis(el) && !inDock(el));
     for (let i = 0; i < vals.length && i < nums.length; i++) {
       setText(nums[i], String(vals[i]));
       await wait(90);
     }
   };
-const getMemberInputs = idx => {
-    const { texts, radios } = getStepVisibleInputs();
-    const startT = (idx - 1) * 15;
-    const startR = (idx - 1) * 12;
-    return {
-      texts: texts.slice(startT, startT + 15),
-      radios: radios.slice(startR, startR + 12)
-    };
+  const findMemberCards = () => {
+    const allHeads = [...document.querySelectorAll('div,span,h1,h2,h3,h4,h5,h6,p,strong')].filter(el => {
+      if (!isVis(el) || inDock(el)) return false;
+      const t = (el.innerText || '').trim();
+      return t.length > 0 && t.length < 45 && /^সদস্য\s*[-–]?\s*[১২৩৪৫1-5](\s|$|\()/.test(t);
+    });
+    const heads = allHeads.filter(h => !allHeads.some(o => o !== h && h.contains(o)));
+    const cards = [];
+    heads.forEach((h, i) => {
+      const next = heads[i + 1];
+      let cur = h.parentElement;
+      let best = null;
+      while (cur && cur !== document.body) {
+        if (next && cur.contains(next)) break;
+        const ctrls = [...cur.querySelectorAll('input[type="text"],input[type="number"],select')].filter(el => isVis(el) && !inDock(el));
+        if (ctrls.length >= 8) { best = cur; break; }
+        cur = cur.parentElement;
+      }
+      if (best) cards.push({ idx: i + 1, el: best });
+    });
+    return cards;
   };
 
-  const fillMemberCard = async idx => {
-    const { texts, radios } = getMemberInputs(idx);
+  const fillMemberCard = async (idx, cardEl) => {
+    const root = cardEl || (findMemberCards().find(c => c.idx === idx)?.el);
+    if (!root) return false;
+    const { texts, radios } = getControlsIn(root);
     if (!texts.length) return false;
     const d = cfg.members[idx] || {};
 
-    if (d.bn && texts[0]) setText(texts[0], d.bn);
-    if (d.en && texts[1]) setText(texts[1], d.en);
-    if (texts[2]) await setDrop(texts[2], d.rel || (idx === 1 ? 'নিজ' : 'পুত্র'));
-    await wait(120);
-    if (d.faBn && texts[3]) setText(texts[3], d.faBn);
-    if (d.moBn && texts[4]) setText(texts[4], d.moBn);
-    if (texts[5]) await setDrop(texts[5], d.gender || 'নারী');
-    await wait(120);
-    if (texts[6]) await setDrop(texts[6], d.marital || (idx === 1 ? 'বিবাহিত' : 'অবিবাহিত'));
-    await wait(120);
-    if (texts[7]) await setDrop(texts[7], d.religion || cfg.rel);
-    if (d.dob && texts[8]) setText(texts[8], d.dob);
-    if (d.nid && texts[9]) setText(texts[9], d.nid);
+    const byLabel = (re) => texts.find(el => re.test(getFieldLabel(el)));
+    const pickText = (re, fallbackIdx) => byLabel(re) || texts[fallbackIdx];
 
-    if (texts[10]) await setDrop(texts[10], d.lit || 'কোনোটিই পারেন না');
+    const elBn = pickText(/বাংলায়|বাংলা নাম/, 0);
+    const elEn = pickText(/ইংরেজিতে|ইংরেজি নাম/, 1);
+    const elRel = pickText(/খানাপ্রধানের সাথে সম্পর্ক|সম্পর্ক/, 2);
+    const elFa = pickText(/পিতার নাম/, 3);
+    const elMo = pickText(/মাতার নাম/, 4);
+    const elGen = pickText(/লিঙ্গ/, 5);
+    const elMar = pickText(/বৈবাহিক/, 6);
+    const elReligion = pickText(/ধর্ম/, 7);
+    const elDob = pickText(/জন্ম তারিখ/, 8);
+    const elNid = pickText(/পরিচিতি নম্বর|জন্ম নিবন্ধন/, 9);
+    const elLit = pickText(/পড়তে লিখতে/, 10);
+    const elEdu = pickText(/শিক্ষাগত যোগ্যতা/, 11);
+    const elOcc = pickText(/জীবিকা|পেশা/, 12);
+    const elHealth = pickText(/স্বাস্থ্য/, 13);
+    const elIncome = pickText(/বার্ষিক আয়/, 14);
+
+    if (elBn && d.bn) setText(elBn, d.bn);
+    if (elEn && d.en) setText(elEn, d.en);
+    if (elRel && d.rel) await setDrop(elRel, d.rel);
     await wait(100);
-    if (texts[11]) await setDrop(texts[11], d.edu || 'নিরক্ষর/কোনো শিক্ষা প্রতিষ্ঠানে যায়নি');
+    if (elFa && d.faBn) setText(elFa, d.faBn);
+    if (elMo && d.moBn) setText(elMo, d.moBn);
+    if (elGen) await setDrop(elGen, d.gender || 'নারী');
     await wait(100);
-    if (texts[12]) await setDrop(texts[12], d.occ || (idx === 1 ? 'গৃহিণী' : 'বেকার'));
+    if (elMar) await setDrop(elMar, d.marital || (idx === 1 ? 'বিবাহিত' : 'অবিবাহিত'));
     await wait(100);
-    if (texts[13]) await setDrop(texts[13], d.health || 'কর্মক্ষম');
+    if (elReligion) await setDrop(elReligion, d.religion || cfg.rel);
+    if (elDob && d.dob) setText(elDob, d.dob);
+    if (elNid && d.nid) setText(elNid, d.nid);
+    if (elLit) await setDrop(elLit, d.lit || 'কোনোটিই পারেন না');
     await wait(100);
-    if (texts[14] && d.income !== '' && d.income !== undefined) setText(texts[14], String(d.income));
+    if (elEdu) await setDrop(elEdu, d.edu || 'নিরক্ষর/কোনো শিক্ষা প্রতিষ্ঠানে যায়নি');
+    await wait(100);
+    if (elOcc) await setDrop(elOcc, d.occ || (idx === 1 ? 'গৃহিণী' : 'বেকার'));
+    await wait(100);
+    if (elHealth) await setDrop(elHealth, d.health || 'কর্মক্ষম');
+    await wait(100);
+    if (elIncome && d.income !== '' && d.income !== undefined) setText(elIncome, String(d.income));
 
     const groups = [];
     radios.forEach(r => { if (r.name && !groups.includes(r.name)) groups.push(r.name); });
@@ -643,7 +792,7 @@ const getMemberInputs = idx => {
       for (let gi = 2; gi < groups.length; gi++) {
         const gr = radios.filter(r => r.name === groups[gi]);
         pickNo(gr);
-        await wait(70);
+        await wait(60);
       }
     }
     return true;
@@ -653,10 +802,12 @@ const getMemberInputs = idx => {
     if (cfg.memberConfigs && cfg.memberConfigs.length && cfg.parsedDocs && cfg.parsedDocs.length) {
       buildFamilyFromConfigs();
     }
+    const cards = findMemberCards();
+    if (!cards.length) return 0;
     let count = 0;
-    for (let i = 1; i <= 5; i++) {
-      if (!cfg.members[i]?.bn && !cfg.members[i]?.en && i > 1) continue;
-      const ok = await fillMemberCard(i);
+    for (const c of cards) {
+      if (!cfg.members[c.idx]?.bn && !cfg.members[c.idx]?.en && c.idx > 1) continue;
+      const ok = await fillMemberCard(c.idx, c.el);
       if (ok) count++;
       await wait(220);
     }
@@ -674,7 +825,7 @@ const getMemberInputs = idx => {
     else if (s === 8) await fillAllMembers();
     else if (s === 9) await fillStep9();
   };
-const THEMES = {
+  const THEMES = {
     sunset: { bg: 'linear-gradient(135deg, rgba(255,94,58,0.86), rgba(255,153,102,0.68), rgba(138,43,226,0.76))' },
     violet: { bg: 'linear-gradient(135deg, rgba(88,86,214,0.88), rgba(155,89,182,0.72), rgba(52,152,219,0.78))' },
     carbon: { bg: 'linear-gradient(135deg, rgba(16,20,30,0.94), rgba(30,36,52,0.9))' },
@@ -746,7 +897,7 @@ const THEMES = {
     <button class="hym-tab on" id="tab-auto">অটো-ফিল বোর্ড</button>
   </div>
   <div class="hym-body" id="hym-body"></div>
-  <div class="hym-ft"><span id="hym-status">প্রস্তুত</span><span>AL MUHID · v15.1</span></div>
+  <div class="hym-ft"><span id="hym-status">প্রস্তুত</span><span>AL MUHID · v17</span></div>
 </div>`;
   document.body.appendChild(dock);
   const body = dock.querySelector('#hym-body'), title = dock.querySelector('#hym-title'), status = dock.querySelector('#hym-status'), timerEl = dock.querySelector('#hym-timer');
@@ -760,7 +911,7 @@ const THEMES = {
     dock.style.color = cfg.theme === 'frost' && !cfg.bgImg ? '#1c1c1e' : '#ffffff';
   };
   applyTheme();
-let activeTab = 'auto', step = detectStep(), sec = 0;
+  let activeTab = 'auto', step = detectStep(), sec = 0;
   const stepNames = {1:'যাচাইকরণ',2:'ব্যক্তিগত',3:'ছবি',4:'যোগাযোগ',5:'প্রোগ্রাম',6:'ব্যাংক',7:'যোগ্যতা',8:'সদস্য ফরম',9:'অর্থ ব্যবহার'};
   setInterval(() => { sec++; timerEl.textContent = `⏱ ${String(Math.floor(sec/60)).padStart(2,'0')}:${String(sec%60).padStart(2,'0')}`; }, 1000);
 
@@ -967,7 +1118,7 @@ let activeTab = 'auto', step = detectStep(), sec = 0;
         const c = await fillAllMembers();
         status.textContent = `✅ ${c} জন সদস্য কার্ডে ফিল হয়েছে`;
       } else {
-        status.textContent = '✅ সদস্য ডেটা প্রস্তুত হয়েছে (ধাপ ৮-এ গিয়ে ফিল করুন)';
+        status.textContent = '✅ সদস্য ডেটা প্রস্তুত হয়েছে';
       }
     };
 
@@ -984,12 +1135,7 @@ let activeTab = 'auto', step = detectStep(), sec = 0;
     const fc = body.querySelector('#fill-current'); if (fc) fc.onclick = async () => {
       status.textContent = '⏳ ফিল হচ্ছে...';
       await fillCurrentStep();
-      if (detectStep() === 9) {
-        const hasStudent = Object.values(cfg.members || {}).some(m => m && (m.stu === 'হ্যাঁ' || /ছাত্র|ছাত্রী|শিক্ষার্থী/.test(m.occ || '')));
-        status.textContent = hasStudent ? '✅ ধাপ ৯ সম্পন্ন (শিক্ষা ২০০৳ + মোট ২৫০০৳)' : '✅ ধাপ ৯ সম্পন্ন (শিক্ষা ০৳ + বাকিতে মোট ২৫০০৳)';
-      } else {
-        status.textContent = `✅ ধাপ ${step} ফিল সম্পন্ন`;
-      }
+      status.textContent = `✅ ধাপ ${step} ফিল সম্পন্ন`;
     };
 
     const fmd = body.querySelector('#fill-members-direct'); if (fmd) fmd.onclick = async () => {
@@ -1013,7 +1159,6 @@ let activeTab = 'auto', step = detectStep(), sec = 0;
     bind();
   };
 
-  // SPA অটো-ডিটেকশন ও অটো-সিঙ্ক
   let lastAutoStep = step, autoBusy = false;
   setInterval(async () => {
     const detected = detectStep();
@@ -1073,5 +1218,3 @@ let activeTab = 'auto', step = detectStep(), sec = 0;
 
   render();
 })();
-
-

@@ -365,4 +365,11 @@ let activeTab = 'auto';
     dock.style.height = min ? '46px' : '560px';
   };
 
-  let drag =
+  let drag = 0, dx = 0, dy = 0;
+  const hd = dock.querySelector('#hym-hd');
+  hd.onmousedown = e => { drag = 1; dx = e.clientX - dock.offsetLeft; dy = e.clientY - dock.offsetTop; };
+  document.onmousemove = e => { if (!drag) return; dock.style.left = Math.max(0, e.clientX - dx) + 'px'; dock.style.top = Math.max(0, e.clientY - dy) + 'px'; dock.style.right = 'auto'; dock.style.bottom = 'auto'; };
+  document.onmouseup = () => drag = 0;
+
+  render();
+})();

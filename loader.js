@@ -4,584 +4,800 @@
   const old = document.getElementById(DOCK_ID);
   if (old) { old.style.display = 'flex'; return; }
 
-  const CFG_KEY = 'al_muhid_cfg_v7';
+  const CFG_KEY = 'al_muhid_cfg_v12';
   const DEF = {
+    theme: 'sunset', // sunset | violet | carbon | frost
+    bgImg: '', // blurred custom photo dataURL
     post: '2270', div: 'ময়মনসিংহ', dist: 'ময়মনসিংহ', upazila: 'গৌরীপুর',
     areaType: 'উপজেলা', subLoc: 'পৌরসভা', pourashava: 'GAURIPUR PAURASHAVA',
     mar: 'বিবাহিত', rel: 'ইসলাম', own: 'নিজস্ব', branch: 'গৌরীপুর শাখা',
-    mfs: 'কোন হিসাব খোলা নাই', floor: 'ঢালাই', ward: 'ওয়ার্ড নং ০১',
-    maleCount: '১', femaleCount: '২', khanarMembers: '১', khanarChild: '১',
-    nidText: '', memberTexts: { 1:'', 2:'', 3:'', 4:'', 5:'' },
-    activeStep: 1, currentMemberTab: 1, manualStep: 0
+    mfs: 'কোন হিসাব খোলা নাই', floor: 'ঢালাই', ward: 'ওয়ার্ড নং ০৫',
+    maleCount: '১', femaleCount: '১', totalMembers: '৩', childUnder18: '১',
+    roomCount: '১', headAge: '৪১-৫৯ বছর', headEdu: 'নিরক্ষর',
+    spouseEdu: 'স্বামী নেই/ প্রযোজ্য নয়',
+    ocrInput: '', parsedDocs: [], memberConfigs: [], members: {},
+    activeStep: 1, manualStep: 0
   };
-  let cfg = (() => { try { return { ...DEF, ...JSON.parse(localStorage.getItem(CFG_KEY) || '{}') }; } catch { return { ...DEF }; } })();
-  if (!cfg.memberTexts) cfg.memberTexts = { 1:'', 2:'', 3:'', 4:'', 5:'' };
-  const saveCfg = () => localStorage.setItem(CFG_KEY, JSON.stringify(cfg));
-
-  const bn2en = s => String(s || '').replace(/[০-৯]/g, c => '0123456789'['০১২৩৪৫৬৭৮৯'.indexOf(c)]);
-  const cleanText = s => bn2en(s).replace(/[\*:：]/g, ' ').replace(/\s+/g, ' ').trim().toLowerCase();
-  const fire = (e) => {
-    try { e.focus(); } catch {}
-    ['input', 'change', 'blur'].forEach(t => {
-      try { e.dispatchEvent(new Event(t, { bubbles: true, composed: true })); } catch {}
-    });
-  };
-
-  const getLabelText = e => {
-    let arr = [];
-    if (e.id) {
-      try { const l = document.querySelector(`label[for="${CSS.escape(e.id)}"]`); if (l) arr.push(l.innerText); } catch {}
-    }
-    if (e.getAttribute('aria-label')) arr.push(e.getAttribute('aria-label'));
-    if (e.placeholder) arr.push(e.placeholder);
-    let cur = e, depth = 0;
-    while (cur && depth < 6) {
-      const par = cur.parentElement; if (!par) break;
-      let sib = cur.previousElementSibling, cnt = 0;
-      while (sib && cnt < 3) {
-        if (/^(LABEL|SPAN|P|DIV|LEGEND|DT|TH)$/.test(sib.tagName)) {
-          const txt = sib.innerText || '';
-          if (txt.trim().length > 0 && txt.trim().length < 120 && !sib.querySelector('input,select,textarea')) arr.push(txt);
-        }
-        sib = sib.previousElementSibling; cnt++;
-      }
-      const directLab = par.querySelector(':scope > label, :scope > .form-label, :scope > legend');
-      if (directLab) arr.push(directLab.innerText);
-      cur = par; depth++;
-    }
-    return arr.map(cleanText).filter(Boolean);
-  };
-
-  const findEl = (keys, sel = 'input,textarea,select,[role="combobox"]', root = document) => {
-    const ks = (Array.isArray(keys) ? keys : [keys]).map(cleanText);
-    const all = [...root.querySelectorAll(sel)].filter(e => e.getClientRects().length > 0);
-    let found = all.find(e => {
-      const ls = getLabelText(e);
-      return ks.some(k => ls.some(l => l.includes(k) || k.includes(l)));
-    });
-    if (found) return found;
-    const cands = [...root.querySelectorAll('label,.form-label,span,p,div,legend,dt,th')].filter(e => {
-      if (e.getClientRects().length === 0) return false;
-      if (e.querySelector('input,select,textarea')) return false;
-      const t = cleanText(e.innerText || '');
-      return t && t.length < 120 && ks.some(k => t.includes(k) || k.includes(t));
-    });
-    for (const c of cands) {
-      let cont = c.closest('.form-group,.mb-3,.field,div') || c.parentElement;
-      if (cont) {
-        const ctrl = cont.querySelector(sel); if (ctrl) return ctrl;
-        let ns = c.nextElementSibling;
-        if (ns) { const c2 = ns.matches(sel) ? ns : ns.querySelector(sel); if (c2) return c2; }
-        let p2 = c.parentElement?.nextElementSibling;
-        if (p2) { const c3 = p2.matches(sel) ? p2 : p2.querySelector(sel); if (c3) return c3; }
-      }
-    }
-    return null;
-  };
-
-  const setVal = (e, v) => {
-    if (!e || v === undefined || v === null || v === '') return false;
+  let cfg = (() => {
     try {
-      let val = String(v);
-      if (e.type === 'date') {
-        const m = val.match(/(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})/);
-        if (m) val = `${m[3]}-${m[2].padStart(2,'0')}-${m[1].padStart(2,'0')}`;
-      }
+      const s = JSON.parse(localStorage.getItem(CFG_KEY) || '{}');
+      return { ...DEF, ...s, members: s.members || {}, parsedDocs: s.parsedDocs || [], memberConfigs: s.memberConfigs || [] };
+    } catch { return { ...DEF }; }
+  })();
+  const saveCfg = () => { try { localStorage.setItem(CFG_KEY, JSON.stringify(cfg)); } catch {} };
+
+  const bn2en = s => String(s||'').replace(/[০-৯]/g, c => '0123456789'['০১২৩৪৫৬৭৮৯'.indexOf(c)]);
+  const en2bn = s => String(s||'').replace(/[0-9]/g, d => '০১২৩৪৫৬৭৮৯'[+d]);
+  const norm = s => bn2en(s).replace(/[\*:：|।,\-\(\)]/g,' ').replace(/\s+/g,' ').trim().toLowerCase();
+  const wait = ms => new Promise(r => setTimeout(r, ms));
+  const isVis = el => !!(el && el.getClientRects().length > 0 && getComputedStyle(el).visibility !== 'hidden');
+
+  const fireAll = e => ['focus','input','change','blur'].forEach(t => {
+    try { e.dispatchEvent(new Event(t, { bubbles: true, composed: true })); } catch {}
+  });
+
+  const setText = (e, v) => {
+    if (!e || v === undefined || v === null || v === '') return false;
+    v = String(v);
+    try {
+      e.scrollIntoView({ block: 'center' });
       e.focus();
-      const proto = e.tagName === 'TEXTAREA' ? HTMLTextAreaElement.prototype :
-                    e.tagName === 'SELECT' ? HTMLSelectElement.prototype : HTMLInputElement.prototype;
+      if (e.select) e.select();
+      document.execCommand('insertText', false, v);
+      const proto = e.tagName === 'TEXTAREA' ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype;
       const desc = Object.getOwnPropertyDescriptor(proto, 'value');
-      if (desc && desc.set) desc.set.call(e, val); else e.value = val;
+      if (desc && desc.set) desc.set.call(e, v);
       if (e._valueTracker) { try { e._valueTracker.setValue(''); } catch {} }
-      ['input','change','blur'].forEach(t => { try { e.dispatchEvent(new Event(t, { bubbles: true, composed: true })); } catch {} });
+      fireAll(e);
+      if (e.value !== v) { e.value = v; fireAll(e); }
       return true;
     } catch { return false; }
   };
 
-  const parseNid = raw => {
-    const txt = String(raw || '');
-    const cl = bn2en(txt);
-    const out = {};
-    const nidM = cl.match(/\b\d{10,17}\b/); if (nidM) out.nid = nidM[0];
-    const dobM = cl.match(/\b(\d{1,2})[\/\-\.](\d{1,2})[\/\-\.](\d{2,4})\b/);
-    if (dobM) out.dob = `${dobM[1].padStart(2,'0')}/${dobM[2].padStart(2,'0')}/${dobM[3].length===2 ? '20'+dobM[3] : dobM[3]}`;
-    if (out.dob) {
-      const parts = out.dob.split('/');
-      const y = +parts[2], m = +parts[1], d = +parts[0];
-      const now = new Date();
-      let age = now.getFullYear() - y;
-      if (now.getMonth()+1 < m || (now.getMonth()+1 === m && now.getDate() < d)) age--;
-      out.age = age;
+  const setDrop = async (e, target) => {
+    if (!e || !target) return false;
+    const trg = norm(target);
+    if (e.tagName === 'SELECT') {
+      const o = [...e.options].find(x => norm(x.textContent).includes(trg) || trg.includes(norm(x.textContent)));
+      if (o) { e.value = o.value; fireAll(e); return true; }
+      return false;
     }
-    const genderM = txt.match(/নারী|মহিলা|female|পুরুষ|male|ছেলে|মেয়ে/i);
-    if (genderM) out.gender = /নারী|মহিলা|female|মেয়ে/i.test(genderM[0]) ? 'নারী' : 'পুরুষ';
+    try {
+      e.scrollIntoView({ block: 'center' });
+      ['mousedown','mouseup','click'].forEach(ev => e.dispatchEvent(new MouseEvent(ev, { bubbles: true, cancelable: true })));
+      e.focus(); e.click();
+    } catch {}
+    await wait(230);
+    const opts = [...document.querySelectorAll('[role="option"], li, .option, .dropdown-item, div, span')].filter(el => {
+      if (!isVis(el) || el.closest('#' + DOCK_ID)) return false;
+      const tx = norm(el.innerText || '');
+      return tx && tx.length < 85 && (tx === trg || tx.includes(trg) || trg.includes(tx));
+    });
+    if (opts.length) {
+      opts.sort((a, b) => (a.innerText || '').length - (b.innerText || '').length);
+      ['mouseover','mousedown','mouseup','click'].forEach(ev => opts[0].dispatchEvent(new MouseEvent(ev, { bubbles: true, cancelable: true })));
+      await wait(80);
+      return true;
+    }
+    setText(e, target);
+    await wait(150);
+    return false;
+  };
+
+  const pickCheck = lbl => {
+    const t = norm(lbl);
+    const labels = [...document.querySelectorAll('label,span,td,div')].filter(x => isVis(x) && norm(x.innerText).includes(t) && norm(x.innerText).length < 90);
+    for (const l of labels) {
+      const c = l.querySelector('input[type="checkbox"]') || l.closest('label,div,td')?.querySelector('input[type="checkbox"]');
+      if (c && !c.checked) { c.click(); fireAll(c); return true; }
+    }
+    return false;
+  };
+
+  const calcAge = dob => {
+    const m = bn2en(dob).match(/(\d{1,2})[\/\-\.](\d{1,2})[\/\-\.](\d{4})/);
+    if (!m) return null;
+    const [dd, mm, yy] = [+m[1], +m[2], +m[3]];
+    const now = new Date();
+    let age = now.getFullYear() - yy;
+    if (now.getMonth() + 1 < mm || (now.getMonth() + 1 === mm && now.getDate() < dd)) age--;
+    return age;
+  };
+
+  const mapAgeBracket = age => {
+    if (age === null) return '৪১-৫৯ বছর';
+    if (age <= 17) return '১৮ বছরের কম';
+    if (age <= 24) return '১৮-২৪ বছর';
+    if (age <= 40) return '২৫-৪০ বছর';
+    if (age <= 59) return '৪১-৫৯ বছর';
+    return '৬০ বছর বা তার বেশি';
+  };
+  const parseOcrBlock = raw => {
+    const txt = String(raw || ''), cl = bn2en(txt), out = {};
+    const nid = cl.replace(/[\s\-]/g, '').match(/\b\d{10,17}\b/);
+    if (nid) out.nid = nid[0];
+    const d1 = cl.match(/\b(\d{1,2})[\/\-\.](\d{1,2})[\/\-\.](\d{2,4})\b/);
+    if (d1) {
+      const y = d1[3].length === 2 ? (d1[3] > 30 ? '19' + d1[3] : '20' + d1[3]) : d1[3];
+      out.dob = `${d1[1].padStart(2,'0')}/${d1[2].padStart(2,'0')}/${y}`;
+    }
+    const gm = txt.match(/নারী|মহিলা|female|মেয়ে|পুরুষ|male|ছেলে/i);
+    if (gm) out.gender = /নারী|মহিলা|female|মেয়ে/i.test(gm[0]) ? 'নারী' : 'পুরুষ';
     const lines = txt.split(/\r?\n/).map(x => x.trim()).filter(Boolean);
     for (const l of lines) {
       const val = l.split(/[:：]/).slice(1).join(':').trim();
       if (!val) continue;
-      if (/পিতা|father/i.test(l)) {
-        if (/[\u0980-\u09FF]/.test(val)) out.faBn = val; else out.faEn = val;
-      } else if (/মাতা|mother/i.test(l)) {
-        if (/[\u0980-\u09FF]/.test(val)) out.moBn = val; else out.moEn = val;
-      } else if (/নাম|name/i.test(l) && !/পিতা|মাতা|father|mother/i.test(l)) {
+      if (/পিতা|father/i.test(l)) { if (/[\u0980-\u09FF]/.test(val)) out.faBn = val; else out.faEn = val; }
+      else if (/মাতা|mother/i.test(l)) { if (/[\u0980-\u09FF]/.test(val)) out.moBn = val; else out.moEn = val; }
+      else if (/নাম|name/i.test(l) && !/পিতা|মাতা|father|mother/i.test(l)) {
         if (/[\u0980-\u09FF]/.test(val)) out.bn = val; else out.en = val;
       }
     }
-    if (!out.bn) {
-      const bLine = lines.find(l => /[\u0980-\u09FF]{3,}/.test(l) && !/পিতা|মাতা|নাম|ঠিকানা/i.test(l));
-      if (bLine) out.bn = bLine.replace(/^(নাম|name)[:：\s]*/i, '').trim();
-    }
-    if (!out.en) {
-      const eLine = lines.find(l => /^[A-Za-z\s.]{4,}$/.test(l));
-      if (eLine) out.en = eLine.trim();
-    }
+    if (!out.bn) { const b = lines.find(l => /[\u0980-\u09FF]{3,}/.test(l) && !/পিতা|মাতা|নাম|ঠিকানা/i.test(l)); if (b) out.bn = b.replace(/^(নাম|name)[:：\s]*/i, '').trim(); }
+    if (!out.en) { const e = lines.find(l => /^[A-Za-z\s.]{4,}$/.test(l)); if (e) out.en = e.trim(); }
+    out.idType = (out.nid && out.nid.length >= 15 && /^[12]\d{3}/.test(out.nid)) ? '2' : '1';
     return out;
   };
-  const selOpt = (e, t) => {
-    if (!e || !t) return false;
-    const trg = cleanText(t);
-    if (e.tagName === 'SELECT') {
-      const o = [...e.options].find(x => cleanText(x.textContent).includes(trg) || trg.includes(cleanText(x.textContent)));
-      if (o) { e.value = o.value; fire(e); return true; }
-      return false;
+
+  const parseAllOcr = raw => {
+    const txt = String(raw || '');
+    const blocks = [...txt.matchAll(/\[MEMBER-?(\d)\]([\s\S]*?)\[\/MEMBER-?\d\]/gi)];
+    let list = [];
+    if (blocks.length) {
+      list = blocks.map(m => ({ idx: +m[1], ...parseOcrBlock(m[2]), raw: m[2] }));
+    } else if (txt.trim()) {
+      const parts = txt.split(/\n[-=]{3,}\n/).map(x => x.trim()).filter(Boolean);
+      list = parts.map((p, i) => ({ idx: i + 1, ...parseOcrBlock(p), raw: p }));
     }
-    try {
-      const clickTarget = e.closest('[class*="control"],[class*="select"],[role="combobox"],.form-control') || e;
-      ['mousedown','mouseup','click'].forEach(ev => clickTarget.dispatchEvent(new MouseEvent(ev, { bubbles: true, cancelable: true })));
-      e.focus(); e.click();
-    } catch {}
-    setTimeout(() => {
-      const opts = [...document.querySelectorAll('[role="option"],[class*="option"],[class*="menu"] li,.dropdown-item,li')].filter(x => x.getClientRects().length > 0);
-      const m = opts.find(x => cleanText(x.textContent).includes(trg) || trg.includes(cleanText(x.textContent)));
-      if (m) ['mouseover','mousedown','mouseup','click'].forEach(ev => m.dispatchEvent(new MouseEvent(ev, { bubbles: true, cancelable: true })));
-    }, 260);
-    return true;
+    list.sort((a, b) => a.idx - b.idx);
+    return list.map((d, i) => ({ ...d, idx: i + 1 }));
   };
 
-  const pickChoice = (root, txt, type='radio') => {
-    const trg = cleanText(txt);
-    const inputs = [...root.querySelectorAll(`input[type="${type}"]`)];
-    let t = inputs.find(r => cleanText((r.closest('label')?.innerText) || r.parentElement?.innerText || getLabelText(r).join(' ')).includes(trg));
-    if (!t) {
-      const lab = [...root.querySelectorAll('label,span,div,td')].find(x => cleanText(x.innerText) === trg || cleanText(x.innerText).includes(trg));
-      if (lab) {
-        const inp = lab.querySelector(`input[type="${type}"]`) || (lab.previousElementSibling?.matches?.(`input[type="${type}"]`) ? lab.previousElementSibling : null) || (lab.nextElementSibling?.matches?.(`input[type="${type}"]`) ? lab.nextElementSibling : null);
-        if (inp) t = inp; else { lab.click(); return true; }
+  const AI_PROMPT = `তুমি বাংলাদেশের NID ও জন্মনিবন্ধন সনদের OCR ডেটা এক্সট্রাক্টর। ছবিতে একাধিক সদস্যের ডকুমেন্ট থাকতে পারে। প্রতিটি সদস্যের জন্য হুবহু নিচের ফরম্যাটে আউটপুট দাও:
+
+[MEMBER-1]
+নাম (বাংলা): ...
+নাম (ইংরেজি): ...
+পিতা (বাংলা): ...
+পিতা (ইংরেজি): ...
+মাতা (বাংলা): ...
+মাতা (ইংরেজি): ...
+লিঙ্গ: নারী/পুরুষ
+জন্ম তারিখ: DD/MM/YYYY
+জাতীয় পরিচিতি নম্বর (এনআইডি): ...
+[/MEMBER-1]
+
+[MEMBER-2]
+... (একই ফরম্যাট)
+[/MEMBER-2]
+
+নিয়ম:
+১. বাংলা ও ইংরেজি নাম কখনো মেশাবে না।
+২. জন্ম তারিখ DD/MM/YYYY ফরম্যাটে হবে।
+৩. NID বা জন্ম নিবন্ধন নম্বর স্পেস ছাড়া ইংরেজি সংখ্যায় হবে।
+৪. কার্ডে না থাকলে "N/A" লিখবে।`;
+
+  const EDU_OPTS = [
+    'নিরক্ষর/কোনো শিক্ষা প্রতিষ্ঠানে যায়নি', '১ম-৫ম', '৬ষ্ঠ–৭ম', '৮ম–৯ম',
+    'এসএসসি/দাখিল/সমমান', 'এইচএসসি/আলিম/এ-লেভেল', 'স্নাতক/সমমান', 'স্নাতকোত্তর/সমমান'
+  ];
+  const OCC_OPTS = [
+    'গৃহিণী', 'বেকার', 'ছাত্র/ছাত্রী', 'দিনমজুর', 'কৃষি শ্রমিক', 'অকৃষি খাতে শ্রম',
+    'ব্যবসায়ী', 'চাকরি', 'প্রবাসী', 'প্রযোজ্য নয়', 'অন্যান্য'
+  ];
+  const REL_OPTS = ['নিজ', 'স্বামী', 'স্ত্রী', 'পুত্র', 'কন্যা', 'পিতা', 'মাতা', 'ভাই', 'বোন', 'নাতি', 'নাতনি', 'অন্যান্য'];
+  const RELIGION_OPTS = ['ইসলাম', 'হিন্দু', 'বৌদ্ধ', 'খ্রিষ্টান', 'অন্যান্য'];
+  const LIT_OPTS = ['কোনোটিই পারেন না', 'পড়তে পারেন', 'পড়তে ও লিখতে পারেন'];
+
+  const getLitFromEdu = edu => {
+    if (!edu || /নিরক্ষর|কোনো শিক্ষা/.test(edu)) return 'কোনোটিই পারেন না';
+    return 'পড়তে ও লিখতে পারেন';
+  };
+  const eduToStep7 = edu => {
+    if (!edu || /নিরক্ষর/.test(edu)) return 'নিরক্ষর';
+    if (/১ম-৫ম/.test(edu)) return 'প্রাথমিক';
+    if (/৬ষ্ঠ|৭ম|৮ম|৯ম/.test(edu)) return 'নিম্ন মাধ্যমিক';
+    if (/এসএসসি|দাখিল/.test(edu)) return 'মাধ্যমিক';
+    if (/এইচএসসি|আলিম/.test(edu)) return 'উচ্চ মাধ্যমিক';
+    if (/স্নাতক/.test(edu)) return 'স্নাতক';
+    return edu;
+  };
+
+  const buildFamilyFromConfigs = () => {
+    const docs = cfg.parsedDocs || [];
+    const cfgs = cfg.memberConfigs || [];
+    const members = { 1:{}, 2:{}, 3:{}, 4:{}, 5:{} };
+    const appReligion = cfgs[0]?.religion || cfg.rel || 'ইসলাম';
+    let hasHusband = false, husbandCfg = null, husbandDoc = null;
+
+    cfgs.forEach((c, i) => {
+      const idx = i + 1;
+      const doc = docs[c.nameIdx] || docs[i] || {};
+      const age = calcAge(doc.dob);
+      let gender = doc.gender || '';
+      if (!gender) {
+        if (/স্বামী|পুত্র|পিতা|ভাই|নাতি/.test(c.relation || '')) gender = 'পুরুষ';
+        else if (/স্ত্রী|কন্যা|মাতা|বোন|নাতনি/.test(c.relation || '')) gender = 'নারী';
+        else gender = idx === 1 ? 'নারী' : 'পুরুষ';
       }
-    }
-    if (t) { if (!t.checked) { t.click(); fire(t); } return true; }
-    return false;
-  };
+      if (/স্বামী/.test(c.relation || '')) { hasHusband = true; husbandCfg = c; husbandDoc = doc; }
 
+      const edu = c.edu || EDU_OPTS[0];
+      const lit = c.lit || getLitFromEdu(edu);
+      const occ = c.occ || (idx === 1 ? 'গৃহিণী' : 'বেকার');
+      const stu = (/ছাত্র|ছাত্রী|শিক্ষার্থী/.test(occ) && (age === null || age <= 34)) ? 'হ্যাঁ' : 'না';
+
+      let marital = 'বিবাহিত';
+      if (idx === 1) marital = hasHusband ? 'বিবাহিত' : 'বিধবা';
+      else if (/পুত্র|কন্যা|ছেলে|মেয়ে|সন্তান/.test(c.relation || '') || (age !== null && age < 18)) marital = 'অবিবাহিত';
+      else marital = 'বিবাহিত';
+
+      members[idx] = {
+        bn: doc.bn || '', en: doc.en || '', nid: doc.nid || '', dob: doc.dob || '',
+        faBn: doc.faBn || '', faEn: doc.faEn || '', moBn: doc.moBn || '', moEn: doc.moEn || '',
+        gender, age, idType: doc.idType || '1',
+        rel: c.relation || (idx === 1 ? 'নিজ' : ''),
+        religion: appReligion, marital, edu, lit, occ, stu,
+        health: (age !== null && age < 5) ? 'সম্পূর্ণ অক্ষম' : 'কর্মক্ষম',
+        income: '' // বাৎসরিক আয় ম্যানুয়াল
+      };
+    });
+
+    if (members[1]) members[1].marital = hasHusband ? 'বিবাহিত' : 'বিধবা';
+
+    // সন্তানদের মা-বাবার নাম অটো ম্যাচিং
+    const app = members[1];
+    [2,3,4,5].forEach(i => {
+      const m = members[i]; if (!m || !m.bn) return;
+      if (/পুত্র|কন্যা|ছেলে|মেয়ে|সন্তান/.test(m.rel)) {
+        if (husbandDoc) {
+          if (app.gender === 'নারী') {
+            m.moBn = app.bn; m.faBn = husbandDoc.bn || m.faBn;
+            m.moEn = app.en; m.faEn = husbandDoc.en || m.faEn;
+          } else {
+            m.faBn = app.bn; m.moBn = husbandDoc.bn || m.moBn;
+            m.faEn = app.en; m.moEn = husbandDoc.en || m.moEn;
+          }
+        }
+      }
+    });
+
+    // ৫ বছরের কম বয়সী শিশুর রুল
+    Object.values(members).forEach(m => {
+      if (m.age !== null && m.age < 5) {
+        m.lit = 'কোনোটিই পারেন না';
+        m.edu = EDU_OPTS[0];
+        m.occ = 'প্রযোজ্য নয়';
+        m.health = 'সম্পূর্ণ অক্ষম';
+        m.stu = 'না';
+        m.income = '';
+      }
+    });
+
+    cfg.members = members;
+    cfg.rel = appReligion;
+    cfg.mar = members[1]?.marital || cfg.mar;
+
+    // অটো গণনা: মোট সদস্য, ১৮ বছরের কম, পুরুষ, নারী
+    const validM = Object.values(members).filter(m => m && m.bn);
+    const males = validM.filter(m => m.gender === 'পুরুষ').length;
+    const females = validM.filter(m => m.gender === 'নারী').length;
+    const under18 = validM.filter(m => m.age !== null && m.age < 18).length;
+    cfg.maleCount = en2bn(Math.max(1, males));
+    cfg.femaleCount = en2bn(Math.max(1, females));
+    cfg.totalMembers = en2bn(validM.length || 1);
+    cfg.childUnder18 = en2bn(under18);
+
+    // ধাপ ৭-এর খানাপ্রধান বয়স, খানাপ্রধান শিক্ষা ও স্বামীর শিক্ষা অটো
+    cfg.headAge = mapAgeBracket(app.age);
+    cfg.headEdu = eduToStep7(cfgs[0]?.edu || EDU_OPTS[0]);
+    cfg.spouseEdu = hasHusband && husbandCfg ? eduToStep7(husbandCfg.edu) : 'স্বামী নেই/ প্রযোজ্য নয়';
+
+    saveCfg();
+  };
   const detectStep = () => {
     const T = document.body.innerText || '';
-    if (/যাচাইকরণ/.test(T) && /এনআইডি|জাতীয় পরিচিতি/.test(T)) return 1;
-    if (/পিতার নাম/.test(T) && /বৈবাহিক অবস্থা/.test(T)) return 2;
+    if (/যাচাইকরণ/.test(T) && /এনআইডি/.test(T)) return 1;
+    if (/পিতার নাম \(বাংলা\)/.test(T) && /বৈবাহিক অবস্থা/.test(T)) return 2;
     if (/ছবি/.test(T) && /সনাক্তকরণ/.test(T)) return 3;
     if (/যোগাযোগের তথ্য/.test(T) && /পোস্ট কোড/.test(T)) return 4;
-    if (/পরিবারে পুরুষ সদস্য|হিজড়া সদস্য/.test(T)) return 5;
+    if (/পরিবারে পুরুষ সদস্য/.test(T)) return 5;
     if (/ব্যাংক/.test(T) && /শাখা/.test(T)) return 6;
-    if (/নৃগোষ্ঠী|রান্নাঘর|পায়খানা|মেঝে/.test(T)) return 7;
-    if (/সদস্য\s*[-–]?\s*[১1]|জীবিকা/.test(T) && /পেশা|স্বাস্থ্য/.test(T)) return 8;
-    if (/অর্থ ব্যবহার|খাদ্য ও পরিবার/.test(T)) return 9;
+    if (/নৃগোষ্ঠী/.test(T) && /রান্নাঘর/.test(T)) return 7;
+    if (/সদস্য\s*[-–]?\s*[১1]/.test(T) && /জীবিকা|পেশা/.test(T)) return 8;
+    if (/অর্থ ব্যবহার/.test(T)) return 9;
     return cfg.activeStep || 1;
   };
 
-  const fillStep1 = () => {
-    const p = parseNid(cfg.nidText);
-    if (p.bn) setVal(findEl(['সম্পূর্ণ নাম (বাংলা)','বাংলা নাম']), p.bn);
-    if (p.en) setVal(findEl(['সম্পূর্ণ নাম (ইংরেজি)','ইংরেজি নাম']), p.en);
-    if (p.nid) setVal(findEl(['জাতীয় পরিচিতি নম্বর','এনআইডি','NID']), p.nid);
-    if (p.dob) setVal(findEl(['জন্ম তারিখ','Date of Birth']), p.dob);
-    selOpt(findEl(['লিঙ্গ','Gender']), p.gender || 'নারী');
-    return p;
+  const getInputsAfterCard = () => {
+    const all = [...document.querySelectorAll('input[type="text"],input[type="number"]')].filter(isVis);
+    const idx = all.findIndex(i => norm(i.value) === 'ফ্যামিলি কার্ড' || /ফ্যামিলি কার্ড/.test(i.value || ''));
+    return idx >= 0 ? all.slice(idx + 1) : all;
   };
 
-  const fillStep2 = () => {
-    const p = parseNid(cfg.nidText);
-    if (p.faBn) setVal(findEl(['পিতার নাম (বাংলা)']), p.faBn);
-    if (p.faEn) setVal(findEl(['পিতার নাম (ইংরেজি)']), p.faEn);
-    if (p.moBn) setVal(findEl(['মাতার নাম (বাংলা)']), p.moBn);
-    if (p.moEn) setVal(findEl(['মাতার নাম (ইংরেজি)']), p.moEn);
-    selOpt(findEl(['বৈবাহিক অবস্থা']), cfg.mar);
-    selOpt(findEl(['ধর্ম']), cfg.rel);
-    selOpt(findEl(['জাতীয়তা']), 'বাংলাদেশী');
+  const fillStep1 = async () => {
+    const m = cfg.members[1] || {};
+    const inp = getInputsAfterCard();
+    const nidRadio = [...document.querySelectorAll('input[type="radio"]')].find(r => isVis(r) && r.value === '1');
+    if (nidRadio && !nidRadio.checked) { nidRadio.click(); fireAll(nidRadio); }
+    if (m.bn && inp[0]) setText(inp[0], m.bn);
+    if (m.en && inp[1]) setText(inp[1], m.en);
+    if (m.nid && inp[2]) setText(inp[2], m.nid);
+    if (m.dob && inp[3]) setText(inp[3], m.dob);
+    if (inp[4]) await setDrop(inp[4], m.gender || 'নারী');
   };
 
-  const fillStep4 = () => {
-    selOpt(findEl(['বিভাগ']), cfg.div);
-    setTimeout(() => selOpt(findEl(['জেলা']), cfg.dist), 320);
-    setTimeout(() => selOpt(findEl(['এলাকার ধরন']), cfg.areaType), 640);
-    setTimeout(() => selOpt(findEl(['উপজেলা']), cfg.upazila), 960);
-    setTimeout(() => selOpt(findEl(['সাব লোকেশন']), cfg.subLoc), 1280);
-    setTimeout(() => selOpt(findEl(['পৌরসভা']), cfg.pourashava), 1600);
-    setTimeout(() => { if (cfg.ward) selOpt(findEl(['ওয়ার্ড','ওয়ার্ড']), cfg.ward); }, 1950);
-    setTimeout(() => setVal(findEl(['পোস্ট কোড']), cfg.post), 2150);
+  const fillStep2 = async () => {
+    const m = cfg.members[1] || {};
+    const inp = getInputsAfterCard();
+    if (m.faBn && inp[0]) setText(inp[0], m.faBn);
+    if (m.faEn && inp[1]) setText(inp[1], m.faEn);
+    if (m.moBn && inp[2]) setText(inp[2], m.moBn);
+    if (m.moEn && inp[3]) setText(inp[3], m.moEn);
+    // inp[4] মোবাইল ম্যানুয়াল
+    await wait(100);
+    if (inp[5]) await setDrop(inp[5], m.marital || cfg.mar);
+    await wait(160);
+    if (inp[6]) await setDrop(inp[6], m.religion || cfg.rel);
+    if (inp[7] && !inp[7].value.trim()) setText(inp[7], 'বাংলাদেশী');
+    if (inp[8] && m.age && !inp[8].value.trim()) setText(inp[8], String(m.age));
   };
 
-  const fillStep5 = () => {
-    const wait = (fn, ms) => setTimeout(fn, ms);
-    wait(() => selOpt(findEl(['পরিবারে পুরুষ সদস্য সংখ্যা']), cfg.maleCount), 80);
-    wait(() => selOpt(findEl(['পরিবারে নারী সদস্য সংখ্যা']), cfg.femaleCount), 320);
-    wait(() => selOpt(findEl(['পরিবারে হিজড়া সদস্য সংখ্যা','হিজড়া সদস্য']), '0'), 560);
-    wait(() => selOpt(findEl(['সমাজসেবা অধিদপ্তর','প্রশিক্ষণ বা আর্থিক সুবিধা']), 'না'), 800);
-    wait(() => selOpt(findEl(['মোবাইল ব্যাংকিং','মোবাইল নাম্বারটি','খানা প্রধানের প্রদত্ত মোবাইল']), cfg.mfs), 1040);
-    wait(() => selOpt(findEl(['বিদেশে বসবাসরত পরিবারের পুরুষ']), '0'), 1280);
-    wait(() => selOpt(findEl(['বিদেশে বসবাসরত পরিবারের মহিলা','বিদেশে বসবাসরত পরিবারের নারী']), '0'), 1520);
-    wait(() => selOpt(findEl(['বিদেশে বসবাসরত পরিবারের হিজড়া']), '0'), 1760);
+  const fillStep4 = async () => {
+    const inp = getInputsAfterCard();
+    const vals = [cfg.div, cfg.dist, cfg.areaType, cfg.upazila, cfg.subLoc, cfg.pourashava, cfg.ward];
+    for (let i = 0; i < vals.length; i++) {
+      if (inp[i]) { await setDrop(inp[i], vals[i]); await wait(180); }
+    }
+    if (inp[7]) setText(inp[7], cfg.post);
+    // inp[8] বাড়ির ঠিকানা ম্যানুয়াল
   };
 
-  const fillStep6 = () => {
-    selOpt(findEl(['অ্যাকাউন্টের মালিকানা','মালিকানা']), cfg.own);
-    setTimeout(() => selOpt(findEl(['ব্যাংক শাখার নাম','শাখার নাম','শাখা']), cfg.branch), 300);
-  };
-  const fillStep7 = () => {
-    const wait = (fn, ms) => setTimeout(fn, ms);
-    wait(() => selOpt(findEl(['ক্ষুদ্র নৃগোষ্ঠী']), 'না'), 80);
-    wait(() => selOpt(findEl(['খানাটি বা বাসস্থানটি','খানার অবস্থান']), 'পৌরসভা'), 220);
-    wait(() => selOpt(findEl(['ভূমির বা বসতবাড়ির মালিকানা','ভূমির মালিকানা']), 'নিজস্ব'), 360);
-    wait(() => selOpt(findEl(['খানার সদস্য সংখ্যা','সদস্য সংখ্যা']), cfg.khanarMembers), 500);
-    wait(() => selOpt(findEl(['শিশু সদস্য সংখ্যা','শিশু সদস্য']), cfg.khanarChild), 640);
-    wait(() => selOpt(findEl(['পৃথক রান্নাঘর','পৃথক রান্নার']), 'না'), 780);
-    wait(() => selOpt(findEl(['পৃথক খাবার ঘর','পৃথক কক্ষ']), 'না'), 920);
-    wait(() => selOpt(findEl(['মেঝে','ফ্লোর']), cfg.floor || 'ঢালাই'), 1060);
-    wait(() => selOpt(findEl(['ছাদ']), 'টিন/কাঠ'), 1200);
-    wait(() => selOpt(findEl(['দেয়াল']), 'টিন/কাঠের'), 1340);
-    wait(() => selOpt(findEl(['পানির উৎস','খাবার পানির']), 'টিউবওয়েল'), 1480);
-    wait(() => selOpt(findEl(['জ্বালানি','রান্নার জ্বালানি']), 'খড়/পাতা/তুষ'), 1620);
-    wait(() => selOpt(findEl(['এলপিজি']), '0'), 1760);
-    wait(() => selOpt(findEl(['পায়খানা','টয়লেট']), 'স্যানিটারি'), 1900);
-    wait(() => selOpt(findEl(['বিদ্যুৎ','বিদ্যুতের উৎস']), 'জাতীয় গ্রিড'), 2040);
-    wait(() => selOpt(findEl(['জমির পরিমাণ','জমির পরিমান']), '0.50 একর'), 2180);
-    wait(() => selOpt(findEl(['বিদেশ থেকে অর্থ','বিদেশ থাকে অর্থ']), 'না'), 2320);
-    wait(() => selOpt(findEl(['শ্রম','শ্রমিক']), 'অকৃষি'), 2460);
-    wait(() => setVal(findEl(['ডিজেল']), '0'), 2600);
-    wait(() => ['মোবাইল ফোন','বৈদ্যুতিক পাখা','খাট','টিউবওয়েল'].forEach(k => pickChoice(document, k, 'checkbox')), 2740);
-    wait(() => setVal(findEl(['মোট রুমের সংখ্যা','রুমের সংখ্যা']), '0'), 2900);
-  };
-
-  const fillMemberCard = (card, idx, rawText) => {
-    const p = parseNid(rawText || '');
-    const root = card || document;
-    const setIn = (keys, val) => setVal(findEl(keys, 'input,textarea,select', root), val);
-    const selIn = (keys, val) => selOpt(findEl(keys, 'input,textarea,select,[role="combobox"]', root), val);
-
-    if (p.bn) setIn(['নাম (বাংলা)','সম্পূর্ণ নাম (বাংলা)','বাংলা নাম'], p.bn);
-    if (p.en) setIn(['নাম (ইংরেজি)','সম্পূর্ণ নাম (ইংরেজি)','ইংরেজি নাম'], p.en);
-    if (p.nid) setIn(['জাতীয় পরিচিতি নম্বর','জন্ম নিবন্ধন','এনআইডি','NID'], p.nid);
-    if (p.dob) setIn(['জন্ম তারিখ','Date of Birth'], p.dob);
-    if (p.gender) selIn(['লিঙ্গ','Gender'], p.gender);
-    selIn(['ধর্ম'], cfg.rel || 'ইসলাম');
-
-    if (p.age !== undefined && p.age < 18) selIn(['বৈবাহিক'], 'অবিবাহিত');
-    else selIn(['বৈবাহিক'], cfg.mar);
-
-    if (idx === 1) {
-      selIn(['জীবিকা','পেশা'], 'গৃহিণী');
-      selIn(['স্বাস্থ্য'], 'কর্মক্ষম');
-      setIn(['বার্ষিক আয়','আয়'], '0');
-      ['প্রতিবন্ধী','শিক্ষার্থী','সামাজিক নিরাপত্তা','সমাজসেবা'].forEach(k => pickChoice(root, 'না', 'radio'));
-    } else {
-      if (p.age !== undefined && p.age < 5) {
-        selIn(['পড়তে লিখতে'], 'কোনোটিই পারি না');
-        selIn(['শিক্ষাগত যোগ্যতা'], 'নিরক্ষর');
-        selIn(['পেশা','জীবিকা'], 'প্রযোজ্য নয়');
-        selIn(['স্বাস্থ্য'], 'সম্পূর্ণ অক্ষম');
-        setIn(['বার্ষিক আয়','আয়'], '0');
-      }
-      ['প্রতিবন্ধী','শিক্ষার্থী','সামাজিক নিরাপত্তা','সমাজসেবা'].forEach(k => pickChoice(root, 'না', 'radio'));
+  const fillStep5 = async () => {
+    const inp = getInputsAfterCard();
+    const vals = [cfg.maleCount, cfg.femaleCount, '০', 'না', cfg.mfs, '০', '০', '০'];
+    for (let i = 0; i < vals.length; i++) {
+      if (inp[i]) { await setDrop(inp[i], vals[i]); await wait(180); }
     }
   };
 
-  const fillStep8 = (tabIdx) => {
-    const idx = tabIdx || cfg.currentMemberTab || 1;
-    const raw = cfg.memberTexts[idx] || cfg.nidText || '';
-    const cards = [...document.querySelectorAll('div,section')].filter(e => /সদস্য\s*[-–]?\s*[১২৩৪৫1-5]/.test(e.innerText || '') && e.querySelector('input,select'));
-    if (cards.length) {
-      const matchCard = cards.find(c => new RegExp(`সদস্য\\s*[-–]?\\s*[${'১২৩৪৫'[idx-1]}|${idx}]`).test(c.innerText || '')) || cards[idx-1] || cards[0];
-      fillMemberCard(matchCard, idx, raw);
-    } else {
-      fillMemberCard(document, idx, raw);
-    }
+  const fillStep6 = async () => {
+    const inp = getInputsAfterCard();
+    if (inp[0]) await setDrop(inp[0], cfg.own);
+    if (inp[1]) await setDrop(inp[1], cfg.branch);
   };
 
-  const fillStep9 = () => {
-    const map = [
-      ['খাদ্য',1200], ['চিকিৎসা',200], ['সন্তানের শিক্ষা',100],
-      ['বাসস্থান',200], ['পোশাক',500], ['আয়বর্ধক',100],
-      ['সঞ্চয়',100], ['ঋণ',100], ['অন্যান্য',200]
+  const fillStep7 = async () => {
+    const inp = getInputsAfterCard();
+    const vals = [
+      'না', 'জেলা পৌরসভা/উপজেলার পৌরসভা/যে কোন পৌরসভায়', 'নিজস্ব',
+      cfg.totalMembers || '৩', cfg.childUnder18 || '০', cfg.headAge || '৪১-৫৯ বছর',
+      cfg.headEdu || 'নিরক্ষর', cfg.spouseEdu || 'স্বামী নেই/ প্রযোজ্য নয়',
+      'না', 'না', 'টিন/কাঠ', 'টিন/কাঠের', 'টিউবওয়েল', 'খড়/পাতা/তুষ/ভুষি', '০ কেজি',
+      'স্যানিটারি/ উন্নত ল্যাট্রিন', 'জাতীয় গ্রিড', '০.৫০ একর বা তার কম', 'না',
+      'অকৃষি খাতে শ্রম', '০ কেজি', en2bn(cfg.roomCount || '১')
     ];
-    map.forEach(([k,v], i) => setTimeout(() => setVal(findEl([k]), v), i * 120));
+    for (let i = 0; i < 10; i++) { if (inp[i]) { await setDrop(inp[i], vals[i]); await wait(140); } }
+    if (cfg.floor === 'ঢালাই') pickCheck('ঢালাই');
+    if (cfg.floor === 'মাটি') pickCheck('মাটি');
+    for (let i = 10; i < 21; i++) { if (inp[i]) { await setDrop(inp[i], vals[i]); await wait(140); } }
+    ['মোবাইল ফোন', 'বৈদ্যুতিক পাখা', 'খাট', 'টিউবওয়েল'].forEach(k => pickCheck(k));
+    const last = inp[21] || inp[inp.length - 1];
+    if (last) await setDrop(last, en2bn(cfg.roomCount || '১'));
   };
+
+  const fillStep9 = async () => {
+    const nums = [...document.querySelectorAll('input[type="number"]')].filter(isVis);
+    const vals = [1200, 200, 0, 300, 500, 0, 200, 100, 0];
+    for (let i = 0; i < vals.length && i < nums.length; i++) {
+      setText(nums[i], String(vals[i]));
+      await wait(90);
+    }
+  };
+  const findMemberCard = idx => {
+    const bn = ['১','২','৩','৪','৫'][idx - 1];
+    const heads = [...document.querySelectorAll('h1,h2,h3,h4,h5,h6,div,span,strong')].filter(el => {
+      if (!isVis(el)) return false;
+      const t = norm(el.innerText || '');
+      return t.length < 45 && new RegExp(`সদস্য\\s*[-–]?\\s*[${bn}${idx}]`).test(t);
+    });
+    const h = heads[0]; if (!h) return null;
+    let card = h.closest('section,article,.card,div') || h.parentElement;
+    let g = 0;
+    while (card && card.querySelectorAll('input').length < 8 && g < 6) { card = card.parentElement; g++; }
+    return card;
+  };
+
+  const fillMemberCard = async idx => {
+    const card = findMemberCard(idx); if (!card) return false;
+    const d = cfg.members[idx] || {};
+    const texts = [...card.querySelectorAll('input[type="text"],input[type="number"]')].filter(isVis);
+    const radios = [...card.querySelectorAll('input[type="radio"]')].filter(isVis);
+
+    if (d.bn && texts[0]) setText(texts[0], d.bn);
+    if (d.en && texts[1]) setText(texts[1], d.en);
+    if (texts[2]) await setDrop(texts[2], d.rel || (idx === 1 ? 'নিজ' : 'পুত্র'));
+    await wait(100);
+    if (d.faBn && texts[3]) setText(texts[3], d.faBn);
+    if (d.moBn && texts[4]) setText(texts[4], d.moBn);
+    if (texts[5]) await setDrop(texts[5], d.gender || 'নারী');
+    await wait(100);
+    if (texts[6]) await setDrop(texts[6], d.marital || 'অবিবাহিত');
+    await wait(100);
+    if (texts[7]) await setDrop(texts[7], d.religion || cfg.rel);
+    if (d.dob && texts[8]) setText(texts[8], d.dob);
+    if (d.nid && texts[9]) setText(texts[9], d.nid);
+
+    if (texts[10]) await setDrop(texts[10], d.lit || 'কোনোটিই পারেন না');
+    await wait(90);
+    if (texts[11]) await setDrop(texts[11], d.edu || 'নিরক্ষর/কোনো শিক্ষা প্রতিষ্ঠানে যায়নি');
+    await wait(90);
+    if (texts[12]) await setDrop(texts[12], d.occ || (idx === 1 ? 'গৃহিণী' : 'বেকার'));
+    await wait(90);
+    if (texts[13]) await setDrop(texts[13], d.health || 'কর্মক্ষম');
+    // texts[14] = বার্ষিক আয় -> ম্যানুয়াল, ফাঁকা রাখা হবে
+
+    // রেডিও গ্রুপ (পরিচয়পত্র, শিক্ষার্থী, এবং বাকি ৪টি না)
+    const groups = [];
+    radios.forEach(r => { if (r.name && !groups.includes(r.name)) groups.push(r.name); });
+    if (groups.length) {
+      const g0 = radios.filter(r => r.name === groups[0]);
+      const idVal = d.idType || '1';
+      const idR = g0.find(r => r.value === idVal) || g0[0];
+      if (idR && !idR.checked) { idR.click(); fireAll(idR); }
+
+      if (groups[1]) {
+        const g1 = radios.filter(r => r.name === groups[1]);
+        const wantVal = d.stu === 'হ্যাঁ' ? '1' : '0';
+        const r1 = g1.find(r => r.value === wantVal) || g1[g1.length - 1];
+        if (r1 && !r1.checked) { r1.click(); fireAll(r1); }
+      }
+      for (let gi = 2; gi < groups.length; gi++) {
+        const gr = radios.filter(r => r.name === groups[gi]);
+        const no = gr.find(r => r.value === '0') || gr[gr.length - 1];
+        if (no && !no.checked) { no.click(); fireAll(no); }
+      }
+    }
+    return true;
+  };
+
+  const fillAllMembers = async () => {
+    buildFamilyFromConfigs();
+    let count = 0;
+    for (let i = 1; i <= 5; i++) {
+      if (!cfg.members[i]?.bn && !cfg.members[i]?.en && i > 1) continue;
+      const ok = await fillMemberCard(i);
+      if (ok) count++;
+      await wait(220);
+    }
+    return count;
+  };
+  const THEMES = {
+    sunset: {
+      bg: 'linear-gradient(135deg, rgba(255,94,58,0.82), rgba(255,153,102,0.65), rgba(138,43,226,0.72))',
+      card: 'rgba(255,255,255,0.18)',
+      text: '#ffffff', sub: 'rgba(255,255,255,0.8)', border: 'rgba(255,255,255,0.32)'
+    },
+    violet: {
+      bg: 'linear-gradient(135deg, rgba(88,86,214,0.85), rgba(155,89,182,0.72), rgba(52,152,219,0.75))',
+      card: 'rgba(255,255,255,0.16)',
+      text: '#ffffff', sub: 'rgba(255,255,255,0.82)', border: 'rgba(255,255,255,0.28)'
+    },
+    carbon: {
+      bg: 'linear-gradient(135deg, rgba(16,20,30,0.92), rgba(30,36,52,0.88))',
+      card: 'rgba(255,255,255,0.08)',
+      text: '#f5f7fa', sub: 'rgba(245,247,250,0.7)', border: 'rgba(255,255,255,0.14)'
+    },
+    frost: {
+      bg: 'linear-gradient(135deg, rgba(245,247,250,0.9), rgba(220,230,245,0.85))',
+      card: 'rgba(255,255,255,0.62)',
+      text: '#1c1c1e', sub: 'rgba(28,28,30,0.7)', border: 'rgba(255,255,255,0.85)'
+    }
+  };
+
   const st = document.createElement('style');
   st.textContent = `
-#${DOCK_ID}{position:fixed;right:18px;bottom:18px;width:410px;height:580px;max-width:95vw;min-width:310px;min-height:50px;z-index:999999;border-radius:26px;display:flex;flex-direction:column;overflow:hidden;font:13px/1.45 -apple-system,BlinkMacSystemFont,"SF Pro Text","Noto Sans Bengali",system-ui,sans-serif;background:rgba(255,255,255,0.72);backdrop-filter:blur(24px) saturate(180%);-webkit-backdrop-filter:blur(24px) saturate(180%);border:1px solid rgba(255,255,255,0.65);box-shadow:0 18px 45px rgba(15,23,42,0.28), inset 0 1px 0 rgba(255,255,255,0.7);color:#1c1c1e;transition:width .15s,height .15s}
-#${DOCK_ID}.dark{background:rgba(24,28,38,0.76);color:#f2f2f7;border-color:rgba(255,255,255,0.18)}
-.hym-hd{display:flex;align-items:center;justify-content:space-between;padding:10px 14px;background:rgba(255,255,255,0.55);border-bottom:1px solid rgba(255,255,255,0.55);cursor:grab;user-select:none;backdrop-filter:blur(15px)}
-#${DOCK_ID}.dark .hym-hd{background:rgba(40,46,60,0.6);border-bottom-color:rgba(255,255,255,0.1)}
-.hym-hd:active{cursor:grabbing}
-.hym-hd-l{display:flex;align-items:center;gap:7px;font-weight:800;font-size:13.5px;letter-spacing:.2px}
-.hym-badge{color:#007aff;font-size:15px}
+#${DOCK_ID}{position:fixed;right:14px;bottom:14px;width:430px;height:630px;max-width:95vw;min-width:300px;min-height:48px;z-index:999999;border-radius:28px;display:flex;flex-direction:column;overflow:hidden;font:13px/1.45 -apple-system,BlinkMacSystemFont,"SF Pro Text","Noto Sans Bengali",system-ui,sans-serif;box-shadow:0 22px 55px rgba(0,0,0,0.42), inset 0 1px 0 rgba(255,255,255,0.45);backdrop-filter:blur(22px) saturate(180%);-webkit-backdrop-filter:blur(22px) saturate(180%);border:1.5px solid rgba(255,255,255,0.35);color:#fff}
+#${DOCK_ID} .hym-bglayer{position:absolute;inset:-20px;background-size:cover;background-position:center;filter:blur(14px) brightness(0.82);z-index:0;pointer-events:none;opacity:0.9}
+#${DOCK_ID} .hym-bgmesh{position:absolute;inset:0;z-index:0;pointer-events:none}
+#${DOCK_ID} .hym-content{position:relative;z-index:2;display:flex;flex-direction:column;flex:1;overflow:hidden}
+.hym-hd{display:flex;align-items:center;justify-content:space-between;padding:10px 13px;background:rgba(255,255,255,0.14);border-bottom:1px solid rgba(255,255,255,0.22);cursor:grab;user-select:none}
+.hym-hd-l{display:flex;align-items:center;gap:7px;font-weight:800;font-size:13.5px}
+.hym-avatar{width:28px;height:28px;border-radius:50%;border:1.5px solid rgba(255,255,255,0.65);background-size:cover;background-position:center;background-color:rgba(255,255,255,0.25);box-shadow:0 2px 8px rgba(0,0,0,0.25)}
 .hym-hd-r{display:flex;align-items:center;gap:5px}
-.hym-timer{background:rgba(52,199,89,0.18);border:1px solid rgba(52,199,89,0.45);color:#1a7f37;padding:2px 8px;border-radius:999px;font-weight:700;font-size:11px}
-#${DOCK_ID}.dark .hym-timer{color:#6ee7b7}
-.hym-ic{width:26px;height:26px;border-radius:50%;border:1px solid rgba(255,255,255,0.6);background:rgba(255,255,255,0.55);color:#1c1c1e;cursor:pointer;font-size:12.5px;display:flex;align-items:center;justify-content:center;box-shadow:0 1px 3px rgba(0,0,0,0.08)}
+.hym-timer{background:rgba(255,255,255,0.18);border:1px solid rgba(255,255,255,0.4);padding:2px 8px;border-radius:999px;font-weight:700;font-size:10.5px}
+.hym-ic{width:25px;height:25px;border-radius:50%;border:1px solid rgba(255,255,255,0.38);background:rgba(255,255,255,0.18);color:inherit;cursor:pointer;font-size:12px;display:flex;align-items:center;justify-content:center}
 .hym-ic.active{background:#007aff;color:#fff;border-color:#007aff}
-#${DOCK_ID}.dark .hym-ic{background:rgba(255,255,255,0.14);color:#fff;border-color:rgba(255,255,255,0.2)}
-.hym-tabs{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:8px 12px;background:rgba(255,255,255,0.35);border-bottom:1px solid rgba(0,0,0,0.06)}
-#${DOCK_ID}.dark .hym-tabs{background:rgba(255,255,255,0.05);border-bottom-color:rgba(255,255,255,0.08)}
-.hym-tab{padding:7px;border-radius:12px;border:1px solid rgba(0,0,0,0.08);background:rgba(255,255,255,0.65);font-weight:700;font-size:12px;cursor:pointer;color:#1c1c1e}
-.hym-tab.on{background:#34c759;color:#fff;border-color:#34c759;box-shadow:0 4px 12px rgba(52,199,89,0.32)}
-.hym-body{flex:1;overflow:auto;padding:12px;display:flex;flex-direction:column;gap:10px}
-.hym-card{background:rgba(255,255,255,0.68);border:1px solid rgba(255,255,255,0.75);border-radius:18px;padding:12px;display:flex;flex-direction:column;gap:8px;box-shadow:0 4px 16px rgba(15,23,42,0.06)}
-#${DOCK_ID}.dark .hym-card{background:rgba(44,50,66,0.55);border-color:rgba(255,255,255,0.12)}
-.hym-btn{border:0;border-radius:14px;padding:10px 14px;font-weight:800;font-size:12.5px;cursor:pointer;color:#fff;background:linear-gradient(135deg,#007aff,#0a84ff);width:100%;box-shadow:0 5px 14px rgba(0,122,255,0.3)}
-.hym-btn.green{background:linear-gradient(135deg,#34c759,#28a745);box-shadow:0 5px 14px rgba(52,199,89,0.3)}
-.hym-btn.soft{background:rgba(255,255,255,0.75);color:#1c1c1e;border:1px solid rgba(0,0,0,0.1);border-radius:12px;font-weight:700;font-size:11.5px;padding:8px 10px;box-shadow:none}
+.hym-tabs{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:8px 12px;background:rgba(255,255,255,0.1);border-bottom:1px solid rgba(255,255,255,0.18)}
+.hym-tab{padding:7px;border-radius:12px;border:1px solid rgba(255,255,255,0.25);background:rgba(255,255,255,0.15);font-weight:700;font-size:12px;cursor:pointer;color:inherit}
+.hym-tab.on{background:rgba(52,199,89,0.88);color:#fff;border-color:rgba(52,199,89,0.95)}
+.hym-body{flex:1;overflow:auto;padding:10px;display:flex;flex-direction:column;gap:8px}
+.hym-card{background:rgba(255,255,255,0.16);border:1px solid rgba(255,255,255,0.28);border-radius:18px;padding:11px;display:flex;flex-direction:column;gap:7px;box-shadow:0 8px 24px rgba(0,0,0,0.14), inset 0 1px 0 rgba(255,255,255,0.25);backdrop-filter:blur(14px)}
+.hym-btn{border:0;border-radius:13px;padding:9px 12px;font-weight:800;font-size:12px;cursor:pointer;color:#fff;background:linear-gradient(135deg,#ff6b6b,#ff8e53);width:100%;box-shadow:0 4px 12px rgba(0,0,0,0.22)}
+.hym-btn.blue{background:linear-gradient(135deg,#007aff,#5856d6)}
+.hym-btn.green{background:linear-gradient(135deg,#34c759,#28a745)}
+.hym-btn.soft{background:rgba(255,255,255,0.22);color:inherit;border:1px solid rgba(255,255,255,0.35);border-radius:11px;font-weight:700;font-size:11px;padding:7px 9px;box-shadow:none}
 .hym-btn.soft.on{background:#007aff;color:#fff;border-color:#007aff}
-#${DOCK_ID}.dark .hym-btn.soft{background:rgba(255,255,255,0.12);color:#fff;border-color:rgba(255,255,255,0.15)}
-.hym-inp,.hym-ta{width:100%;padding:8px 10px;border-radius:12px;border:1px solid rgba(0,0,0,0.12);font:inherit;font-size:12px;background:rgba(255,255,255,0.8);box-sizing:border-box;color:#1c1c1e}
-#${DOCK_ID}.dark .hym-inp,#${DOCK_ID}.dark .hym-ta{background:rgba(255,255,255,0.09);color:#fff;border-color:rgba(255,255,255,0.18)}
-.hym-grid4{display:grid;grid-template-columns:1fr 1fr;gap:7px}
-.hym-grid5{display:grid;grid-template-columns:repeat(5,1fr);gap:5px}
-.hym-grid9{display:grid;grid-template-columns:repeat(9,1fr);gap:4px}
-.hym-chip{padding:7px 2px;border-radius:11px;border:1px solid rgba(0,0,0,0.1);background:rgba(255,255,255,0.78);font-weight:800;font-size:12px;cursor:pointer;text-align:center;color:#1c1c1e}
-.hym-chip.on{background:#007aff;color:#fff;border-color:#007aff;box-shadow:0 3px 10px rgba(0,122,255,0.28)}
-#${DOCK_ID}.dark .hym-chip{background:rgba(255,255,255,0.12);color:#fff;border-color:rgba(255,255,255,0.16)}
-.hym-stepbtn{padding:6px 0;border-radius:10px;border:1px solid rgba(0,0,0,0.1);background:rgba(255,255,255,0.75);font-weight:800;font-size:11.5px;cursor:pointer;color:#1c1c1e}
-.hym-stepbtn.on{background:#007aff;color:#fff;border-color:#007aff}
-.hym-ft{display:flex;justify-content:space-between;padding:8px 14px;background:rgba(255,255,255,0.5);border-top:1px solid rgba(0,0,0,0.06);font-size:11px;color:#3a3a3c;font-weight:600}
-#${DOCK_ID}.dark .hym-ft{background:rgba(255,255,255,0.04);color:#d1d1d6;border-top-color:rgba(255,255,255,0.08)}
+.hym-inp,.hym-ta,.hym-sel{width:100%;padding:7px 9px;border-radius:11px;border:1px solid rgba(255,255,255,0.32);font:inherit;font-size:12px;background:rgba(0,0,0,0.18);color:inherit;box-sizing:border-box}
+#${DOCK_ID} select option{background:#222;color:#fff}
+.hym-grid2{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.hym-grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:5px}
+.hym-grid4{display:grid;grid-template-columns:repeat(4,1fr);gap:5px}
+.hym-grid5{display:grid;grid-template-columns:repeat(5,1fr);gap:4px}
+.hym-grid9{display:grid;grid-template-columns:repeat(9,1fr);gap:3px}
+.hym-chip{padding:6px 2px;border-radius:10px;border:1px solid rgba(255,255,255,0.3);background:rgba(255,255,255,0.16);font-weight:800;font-size:11.5px;cursor:pointer;text-align:center;color:inherit}
+.hym-chip.on{background:#007aff;color:#fff;border-color:#007aff}
+.hym-lbl{font-size:11px;font-weight:700;opacity:.9;display:block;margin-bottom:2px}
+.hym-ft{display:flex;justify-content:space-between;padding:6px 12px;background:rgba(255,255,255,0.12);border-top:1px solid rgba(255,255,255,0.18);font-size:10.5px;font-weight:600}
 `;
   document.head.appendChild(st);
-
   const dock = document.createElement('div');
   dock.id = DOCK_ID;
   dock.innerHTML = `
-<div class="hym-hd" id="hym-hd">
-  <div class="hym-hd-l"><span class="hym-badge">🛡</span><span id="hym-title">AL MUHID · ধাপ ১</span></div>
-  <div class="hym-hd-r">
-    <span class="hym-timer" id="hym-timer">⏱ 00:00</span>
-    <button class="hym-ic" id="hym-size-dec" title="ছোট করুন">−</button>
-    <button class="hym-ic" id="hym-size-inc" title="বড় করুন">+</button>
-    <button class="hym-ic" id="hym-move" title="মুভ মোড (ড্র্যাগ করুন)">✥</button>
-    <button class="hym-ic" id="hym-theme" title="থিম">🌓</button>
-    <button class="hym-ic" id="hym-min" title="মিনিমাইজ">⌄</button>
+<div class="hym-bglayer" id="hym-bglayer"></div>
+<div class="hym-bgmesh" id="hym-bgmesh"></div>
+<div class="hym-content">
+  <div class="hym-hd" id="hym-hd">
+    <div class="hym-hd-l">
+      <div class="hym-avatar" id="hym-avatar"></div>
+      <span id="hym-title">AL MUHID · ধাপ ১</span>
+    </div>
+    <div class="hym-hd-r">
+      <span class="hym-timer" id="hym-timer">⏱ 00:00</span>
+      <button class="hym-ic" id="hym-dec">−</button>
+      <button class="hym-ic" id="hym-inc">+</button>
+      <button class="hym-ic" id="hym-move">✥</button>
+      <button class="hym-ic" id="hym-th">🎨</button>
+      <button class="hym-ic" id="hym-min">⌄</button>
+    </div>
   </div>
-</div>
-<div class="hym-tabs">
-  <button class="hym-tab" id="tab-gen">সাধারণ</button>
-  <button class="hym-tab on" id="tab-auto">অটো-ফিল</button>
-</div>
-<div class="hym-body" id="hym-body"></div>
-<div class="hym-ft"><span id="hym-status">প্রস্তুত</span><span>AL MUHID · Dev: HYM</span></div>`;
+  <div class="hym-tabs">
+    <button class="hym-tab" id="tab-gen">থিম ও সেটিংস</button>
+    <button class="hym-tab on" id="tab-auto">অটো-ফিল</button>
+  </div>
+  <div class="hym-body" id="hym-body"></div>
+  <div class="hym-ft"><span id="hym-status">প্রস্তুত</span><span>AL MUHID · GLASS</span></div>
+</div>`;
   document.body.appendChild(dock);
+  const body = dock.querySelector('#hym-body'), title = dock.querySelector('#hym-title'), status = dock.querySelector('#hym-status'), timerEl = dock.querySelector('#hym-timer');
 
-  const body = dock.querySelector('#hym-body');
-  const title = dock.querySelector('#hym-title');
-  const status = dock.querySelector('#hym-status');
-  const timerEl = dock.querySelector('#hym-timer');
-  let activeTab = 'auto';
-  let step = detectStep();
-  const stepNames = {1:'যাচাইকরণ',2:'ব্যক্তিগত',3:'ছবি (ম্যানুয়াল)',4:'যোগাযোগ',5:'প্রোগ্রাম',6:'ব্যাংক/এমএফএস',7:'যোগ্যতার অন্যান্য',8:'সদস্য তালিকা',9:'অর্থ ব্যবহার'};
-
-  let sec = 0;
-  setInterval(() => {
-    sec++;
-    timerEl.textContent = `⏱ ${String(Math.floor(sec/60)).padStart(2,'0')}:${String(sec%60).padStart(2,'0')}`;
-  }, 1000);
-
-  const updateTitle = () => {
-    const bn = ['১','২','৩','৪','৫','৬','৭','৮','৯'][step-1] || step;
-    title.textContent = `AL MUHID · ধাপ ${bn} · ${stepNames[step] || ''}`;
+  const applyTheme = () => {
+    const th = THEMES[cfg.theme] || THEMES.sunset;
+    const mesh = dock.querySelector('#hym-bgmesh');
+    const bgL = dock.querySelector('#hym-bglayer');
+    const av = dock.querySelector('#hym-avatar');
+    mesh.style.background = cfg.bgImg ? 'rgba(15,20,35,0.35)' : th.bg;
+    if (cfg.bgImg) {
+      bgL.style.backgroundImage = `url(${cfg.bgImg})`;
+      bgL.style.display = 'block';
+      av.style.backgroundImage = `url(${cfg.bgImg})`;
+    } else {
+      bgL.style.display = 'none';
+      av.style.backgroundImage = 'none';
+    }
+    dock.style.color = cfg.theme === 'frost' && !cfg.bgImg ? '#1c1c1e' : '#ffffff';
   };
+  applyTheme();
+  let activeTab = 'auto', step = detectStep(), sec = 0;
+  const stepNames = {1:'যাচাইকরণ',2:'ব্যক্তিগত',3:'ছবি',4:'যোগাযোগ',5:'প্রোগ্রাম',6:'ব্যাংক',7:'যোগ্যতা',8:'সদস্য ফরম',9:'অর্থ ব্যবহার'};
+  setInterval(() => { sec++; timerEl.textContent = `⏱ ${String(Math.floor(sec/60)).padStart(2,'0')}:${String(sec%60).padStart(2,'0')}`; }, 1000);
 
-  const stepBar = () => {
-    let h = '<div class="hym-grid9">';
-    for (let i=1;i<=9;i++) h += `<button class="hym-stepbtn ${step===i?'on':''}" data-step="${i}">${['১','২','৩','৪','৫','৬','৭','৮','৯'][i-1]}</button>`;
-    h += '</div>';
-    return h;
+  const stepBar = () => '<div class="hym-grid9">' + [1,2,3,4,5,6,7,8,9].map(i => `<button class="hym-chip ${step===i?'on':''}" data-step="${i}">${['১','২','৩','৪','৫','৬','৭','৮','৯'][i-1]}</button>`).join('') + '</div>';
+  const optsHtml = (arr, sel) => arr.map(o => `<option ${sel===o?'selected':''}>${o}</option>`).join('');
+  const nameOptsHtml = (selIdx) => (cfg.parsedDocs||[]).map((d, i) => `<option value="${i}" ${selIdx===i?'selected':''}>${d.bn || d.en || ('সদস্য ' + (i+1))}</option>`).join('');
+
+  const renderSmartFamily = () => {
+    const docs = cfg.parsedDocs || [];
+    let cards = '';
+    if (docs.length) {
+      cards += `<div style="font-weight:800;font-size:12px">📋 সদস্য সিলেকশন (${docs.length} জন)</div>`;
+      for (let i = 0; i < docs.length; i++) {
+        const c = cfg.memberConfigs[i] || { nameIdx: i, relation: i===0?'নিজ':(i===1?'স্বামী':'পুত্র'), edu: EDU_OPTS[0], occ: i===0?'গৃহিণী':'বেকার', religion: 'ইসলাম', lit: 'কোনোটিই পারেন না' };
+        if (i === 0) {
+          cards += `
+            <div class="hym-card">
+              <b>সদস্য ১ (আবেদনকারী)</b>
+              <label class="hym-lbl">নাম<select class="hym-sel" data-mc="0:nameIdx">${nameOptsHtml(c.nameIdx)}</select></label>
+              <div class="hym-grid2">
+                <label class="hym-lbl">শিক্ষা<select class="hym-sel" data-mc="0:edu">${optsHtml(EDU_OPTS, c.edu)}</select></label>
+                <label class="hym-lbl">পেশা<select class="hym-sel" data-mc="0:occ">${optsHtml(OCC_OPTS, c.occ)}</select></label>
+              </div>
+              <div class="hym-grid2">
+                <label class="hym-lbl">ধর্ম<select class="hym-sel" data-mc="0:religion">${optsHtml(RELIGION_OPTS, c.religion)}</select></label>
+                <label class="hym-lbl">পড়তে/লিখতে<select class="hym-sel" data-mc="0:lit">${optsHtml(LIT_OPTS, c.lit)}</select></label>
+              </div>
+            </div>`;
+        } else {
+          const relList = REL_OPTS.filter(x => x !== 'নিজ');
+          const relSel = c.relation || (i===1 ? 'স্বামী' : 'পুত্র');
+          cards += `
+            <div class="hym-card">
+              <b>সদস্য ${en2bn(i+1)}</b>
+              <label class="hym-lbl">নাম<select class="hym-sel" data-mc="${i}:nameIdx">${nameOptsHtml(c.nameIdx)}</select></label>
+              <label class="hym-lbl">আবেদনকারীর সাথে সম্পর্ক<select class="hym-sel" data-mc="${i}:relation">${optsHtml(relList, relSel)}</select></label>
+              <div class="hym-grid2">
+                <label class="hym-lbl">শিক্ষা<select class="hym-sel" data-mc="${i}:edu">${optsHtml(EDU_OPTS, c.edu)}</select></label>
+                <label class="hym-lbl">পেশা<select class="hym-sel" data-mc="${i}:occ">${optsHtml(OCC_OPTS, c.occ)}</select></label>
+              </div>
+            </div>`;
+        }
+      }
+      cards += `<button class="hym-btn green" id="hym-confirm-family">✅ কনফার্ম ও অটো-গণনা (মোট: ${cfg.totalMembers}, <১৮: ${cfg.childUnder18})</button>`;
+    }
+    return `
+      <div class="hym-card">
+        <div style="display:flex;justify-content:space-between;align-items:center">
+          <b>🧠 স্মার্ট ফ্যামিলি প্রমট ডায়ালগ</b>
+          <button class="hym-btn soft" id="hym-copy-ai" style="width:auto">AI Prompt কপি</button>
+        </div>
+        <label class="hym-lbl">OCR/AI আউটপুট পেস্ট করুন:
+          <textarea id="hym-ocr-ta" class="hym-ta" rows="3" placeholder="[MEMBER-1] ... [/MEMBER-1]">${cfg.ocrInput||''}</textarea>
+        </label>
+        <button class="hym-btn blue" id="hym-submit-ocr">📥 সাবমিট (সদস্য কার্ড তৈরি করুন)</button>
+      </div>
+      ${cards}`;
   };
 
   const renderAuto = () => {
-    let inner = '';
-    if (step===1) inner = `
-      <div class="hym-card">
-        <div style="display:flex;justify-content:space-between;align-items:center">
-          <b>NID পেস্ট (AI / Google Lens)</b>
-          <button class="hym-btn soft" id="hym-prompt" style="width:auto">Prompt কপি</button>
-        </div>
-        <textarea id="hym-nid-ta" class="hym-ta" rows="4" placeholder="নাম: ...&#10;Name: ...&#10;পিতা: ...&#10;Father: ...&#10;মাতা: ...&#10;NID: ...&#10;জন্ম তারিখ: DD/MM/YYYY">${cfg.nidText||''}</textarea>
-        <div style="display:flex;gap:6px">
-          <button class="hym-btn" id="hym-fill-1" style="flex:1">ধাপ ১ Fill</button>
-          <button class="hym-btn soft" id="hym-paste" style="width:68px">Paste</button>
-          <button class="hym-btn soft" id="hym-clear" style="width:62px">Clear</button>
-        </div>
-      </div>`;
-    else if (step===2) inner = `<div class="hym-card"><button class="hym-btn" id="hym-fill-2">ধাপ ২ Fill (পিতা-মাতা + বিবাহিত + ইসলাম)</button><div style="font-size:11px;opacity:.7">মোবাইল ও বয়স আপনি নিজে পূরণ করবেন।</div></div>`;
-    else if (step===3) inner = `<div class="hym-card" style="text-align:center;opacity:.8">ছবি ও সনাক্তকরণ — ম্যানুয়াল ধাপ (কোনো অটো-অ্যাকশন নেই)</div>`;
-    else if (step===4) {
-      let wardBtns = '';
-      for (let i=1;i<=9;i++) {
+    let inner = renderSmartFamily();
+    if (step === 1) inner += `<div class="hym-card"><button class="hym-btn" id="f1">⚡ ধাপ ১ Fill</button></div>`;
+    else if (step === 2) inner += `<div class="hym-card"><button class="hym-btn" id="f2">⚡ ধাপ ২ Fill (${cfg.mar} · ${cfg.rel})</button><div style="font-size:11px;opacity:.8">মোবাইল ম্যানুয়াল</div></div>`;
+    else if (step === 3) inner += `<div class="hym-card" style="text-align:center">ছবি ও সনাক্তকরণ — ম্যানুয়াল</div>`;
+    else if (step === 4) {
+      const wards = [1,2,3,4,5,6,7,8,9].map(i => {
         const bn = ['০১','০২','০৩','০৪','০৫','০৬','০৭','০৮','০৯'][i-1];
-        const val = `ওয়ার্ড নং ${bn}`;
-        wardBtns += `<button class="hym-chip ${cfg.ward===val?'on':''}" data-ward="${val}">${bn}</button>`;
-      }
-      inner = `
-        <div class="hym-card">
-          <b style="font-size:12px">ওয়ার্ড সিলেক্ট করুন (১–৯)</b>
-          <div class="hym-grid9">${wardBtns}</div>
-          <button class="hym-btn" id="hym-fill-4">ধাপ ৪ Fill (বিভাগ/জেলা/উপজেলা + ওয়ার্ড + ${cfg.post})</button>
-          <div style="font-size:11px;opacity:.7">বাড়ির ঠিকানা আপনি নিজে লিখবেন।</div>
-        </div>`;
+        const v = `ওয়ার্ড নং ${bn}`;
+        return `<button class="hym-chip ${cfg.ward===v?'on':''}" data-ward="${v}">${bn}</button>`;
+      }).join('');
+      inner += `<div class="hym-card"><b>ওয়ার্ড (১–৯)</b><div class="hym-grid9">${wards}</div><button class="hym-btn" id="f4">⚡ ধাপ ৪ Fill (${cfg.post})</button><div style="font-size:11px;opacity:.8">বাড়ির ঠিকানা ম্যানুয়াল</div></div>`;
     }
-    else if (step===5) {
-      const chips = key => ['১','২','৩','৪'].map(n => `<button class="hym-chip ${cfg[key]===n?'on':''}" data-key="${key}" data-val="${n}">${n}</button>`).join('');
-      inner = `
-        <div class="hym-card">
-          <b style="font-size:12px">পুরুষ সদস্য সংখ্যা (১–৪)</b>
-          <div class="hym-grid4">${chips('maleCount')}</div>
-          <b style="font-size:12px;margin-top:4px">নারী সদস্য সংখ্যা (১–৪)</b>
-          <div class="hym-grid4">${chips('femaleCount')}</div>
-          <button class="hym-btn" id="hym-fill-5" style="margin-top:4px">ধাপ ৫ Fill (হিজড়া 0, সুবিধা না, MFS খালি, বিদেশে 0)</button>
-        </div>`;
+    else if (step === 5) {
+      const ch = key => ['১','২','৩','৪','৫'].map(n => `<button class="hym-chip ${cfg[key]===n?'on':''}" data-key="${key}" data-val="${n}">${n}</button>`).join('');
+      inner += `<div class="hym-card"><b>পুরুষ সদস্য (অটো/ওভাররাইড)</b><div class="hym-grid5">${ch('maleCount')}</div><b>নারী সদস্য (অটো/ওভাররাইড)</b><div class="hym-grid5">${ch('femaleCount')}</div><button class="hym-btn" id="f5">⚡ ধাপ ৫ Fill (${cfg.maleCount} পুরুষ · ${cfg.femaleCount} নারী)</button></div>`;
     }
+    else if (step === 6) inner += `<div class="hym-card"><button class="hym-btn" id="f6">⚡ ধাপ ৬ Fill (${cfg.own} + ${cfg.branch})</button></div>`;
+    else if (step === 7) {
+      inner += `<div class="hym-card"><div style="font-size:11.5px">মোট সদস্য: <b>${cfg.totalMembers}</b> · ১৮岁以下: <b>${cfg.childUnder18}</b> · খানাপ্রধান শিক্ষা: <b>${cfg.headEdu}</b> · স্বামীর শিক্ষা: <b>${cfg.spouseEdu}</b></div><div class="hym-grid2"><button class="hym-btn soft ${cfg.floor==='ঢালাই'?'on':''}" data-floor="ঢালাই">ফ্লোর: ঢালাই</button><button class="hym-btn soft ${cfg.floor==='মাটি'?'on':''}" data-floor="মাটি">ফ্লোর: মাটি</button></div><button class="hym-btn" id="f7">⚡ ধাপ ৭ Fill</button></div>`;
+    }
+    else if (step === 8) inner += `<div class="hym-card"><button class="hym-btn green" id="fa-all">⚡ সব সদস্য কার্ডে অটোফিল</button><div style="font-size:11px;opacity:.8">বার্ষিক আয়ের ঘর ফাঁকা থাকবে (ম্যানুয়াল)</div></div>`;
+    else if (step === 9) inner += `<div class="hym-card"><button class="hym-btn green" id="f9">⚡ ধাপ ৯ Fill (মোট ২৫০০৳)</button></div>`;
     return stepBar() + inner;
   };
 
   const renderGen = () => `
     <div class="hym-card">
-      <b>ডিফল্ট সেটিংস</b>
-      <label style="font-size:11px">পোস্ট কোড<input class="hym-inp" data-cfg="post" value="${cfg.post}"></label>
-      <label style="font-size:11px">বিভাগ<input class="hym-inp" data-cfg="div" value="${cfg.div}"></label>
-      <label style="font-size:11px">জেলা<input class="hym-inp" data-cfg="dist" value="${cfg.dist}"></label>
-      <label style="font-size:11px">উপজেলা<input class="hym-inp" data-cfg="upazila" value="${cfg.upazila}"></label>
-      <label style="font-size:11px">পৌরসভা<input class="hym-inp" data-cfg="pourashava" value="${cfg.pourashava}"></label>
-      <label style="font-size:11px">ব্যাংক শাখা<input class="hym-inp" data-cfg="branch" value="${cfg.branch}"></label>
-      <div class="hym-grid4">
-        <button class="hym-btn soft ${cfg.rel==='ইসলাম'?'on':''}" data-rel="ইসলাম">ধর্ম: ইসলাম</button>
-        <button class="hym-btn soft ${cfg.rel==='হিন্দু'?'on':''}" data-rel="হিন্দু">ধর্ম: হিন্দু</button>
+      <b>🎨 গ্লাস থিম ও ব্লার ছবি</b>
+      <div class="hym-grid2">
+        <button class="hym-btn soft ${cfg.theme==='sunset'?'on':''}" data-theme="sunset">Glassy Sunset</button>
+        <button class="hym-btn soft ${cfg.theme==='violet'?'on':''}" data-theme="violet">Glassy Violet</button>
+        <button class="hym-btn soft ${cfg.theme==='carbon'?'on':''}" data-theme="carbon">Carbon Glass</button>
+        <button class="hym-btn soft ${cfg.theme==='frost'?'on':''}" data-theme="frost">Frost Light</button>
       </div>
-      <div class="hym-grid4">
-        <button class="hym-btn soft ${cfg.mar==='বিবাহিত'?'on':''}" data-mar="বিবাহিত">বিবাহিত</button>
-        <button class="hym-btn soft ${cfg.mar==='অবিবাহিত'?'on':''}" data-mar="অবিবাহিত">অবিবাহিত</button>
-      </div>
-      <button class="hym-btn green" id="hym-save">সেট করুন</button>
+      <label class="hym-lbl">🖼️ ব্লার ব্যাকগ্রাউন্ড ছবি (গ্যালারি থেকে বেছে নিন):
+        <input type="file" id="hym-bg-file" accept="image/*" class="hym-inp" style="padding:4px">
+      </label>
+      ${cfg.bgImg ? `<button class="hym-btn soft" id="hym-bg-clear">ব্যাকগ্রাউন্ড ছবি মুছুন</button>` : ''}
+      <label class="hym-lbl">পোস্ট কোড<input class="hym-inp" data-cfg="post" value="${cfg.post}"></label>
+      <label class="hym-lbl">ওয়ার্ড<input class="hym-inp" data-cfg="ward" value="${cfg.ward}"></label>
+      <label class="hym-lbl">ব্যাংক শাখা<input class="hym-inp" data-cfg="branch" value="${cfg.branch}"></label>
+      <button class="hym-btn green" id="save-cfg">সেট করুন</button>
     </div>`;
-  const renderStep6to9 = () => {
-    if (step===6) return `<div class="hym-card"><button class="hym-btn" id="hym-fill-6">ধাপ ৬ Fill (${cfg.own} + ${cfg.branch})</button></div>`;
-    if (step===7) {
-      const chips5 = key => ['১','২','৩','৪','৫'].map(n => `<button class="hym-chip ${cfg[key]===n?'on':''}" data-key="${key}" data-val="${n}">${n}</button>`).join('');
-      return `
-        <div class="hym-card">
-          <b style="font-size:12px">খানার সদস্য সংখ্যা (১–৫)</b>
-          <div class="hym-grid5">${chips5('khanarMembers')}</div>
-          <b style="font-size:12px">খানার শিশু সদস্য (১–৫)</b>
-          <div class="hym-grid5">${chips5('khanarChild')}</div>
-          <b style="font-size:12px">খানার মেঝে</b>
-          <div class="hym-grid4">
-            <button class="hym-btn soft ${cfg.floor==='ঢালাই'?'on':''}" data-floor="ঢালাই">ঢালাই</button>
-            <button class="hym-btn soft ${cfg.floor==='মাটি'?'on':''}" data-floor="মাটি">মাটি</button>
-          </div>
-          <button class="hym-btn" id="hym-fill-7">ধাপ ৭ Fill (সব ড্রপডাউন + চেকবক্স)</button>
-        </div>`;
-    }
-    if (step===8) {
-      const tabs = [1,2,3,4,5].map(i => `<button class="hym-chip ${cfg.currentMemberTab===i?'on':''}" data-mtab="${i}">সদস্য ${['১','২','৩','৪','৫'][i-1]}</button>`).join('');
-      const cur = cfg.currentMemberTab || 1;
-      return `
-        <div class="hym-card">
-          <b style="font-size:12px">সদস্য সিলেক্ট করুন (১–৫)</b>
-          <div class="hym-grid5">${tabs}</div>
-          <textarea id="hym-mem-ta" class="hym-ta" rows="4" placeholder="সদস্য ${cur}-এর NID/জন্মনিবন্ধনের ডেটা পেস্ট করুন...">${cfg.memberTexts[cur]||''}</textarea>
-          <button class="hym-btn" id="hym-fill-8">সদস্য ${cur} Fill</button>
-          <div style="font-size:11px;opacity:.7">সদস্য ১-এর ক্ষেত্রে শুধু পেশা/স্বাস্থ্য/আয়/৪টি রেডিও ফিল হবে।</div>
-        </div>`;
-    }
-    if (step===9) return `<div class="hym-card"><button class="hym-btn green" id="hym-fill-9">ধাপ ৯ Fill (মোট ২৫০০৳)</button></div>`;
-    return '';
-  };
 
   const bind = () => {
-    body.querySelectorAll('.hym-stepbtn').forEach(b => b.onclick = () => { cfg.manualStep = +b.dataset.step; step = cfg.manualStep; saveCfg(); updateTitle(); render(); });
-    const ta = body.querySelector('#hym-nid-ta'); if (ta) ta.oninput = () => { cfg.nidText = ta.value; saveCfg(); };
-    const paste = body.querySelector('#hym-paste'); if (paste) paste.onclick = async () => { try { const t = await navigator.clipboard.readText(); ta.value = t; cfg.nidText = t; saveCfg(); status.textContent = 'পেস্ট হয়েছে'; } catch { status.textContent = 'ক্লিপবোর্ড পারমিশন দিন'; } };
-    const clr = body.querySelector('#hym-clear'); if (clr) clr.onclick = () => { ta.value=''; cfg.nidText=''; saveCfg(); };
-    const prm = body.querySelector('#hym-prompt'); if (prm) prm.onclick = () => { navigator.clipboard.writeText('NID/জন্মনিবন্ধন থেকে নিচের ফরম্যাটে দিন:\nনাম: (বাংলা)\nName: (English)\nপিতা: (বাংলা)\nFather: (English)\nমাতা: (বাংলা)\nMother: (English)\nNID: ...\nজন্ম তারিখ: DD/MM/YYYY\nলিঙ্গ: নারী/পুরুষ'); status.textContent = 'Prompt কপি হয়েছে'; };
-    const f1 = body.querySelector('#hym-fill-1'); if (f1) f1.onclick = () => { if (ta) cfg.nidText = ta.value; saveCfg(); fillStep1(); status.textContent = 'ধাপ ১ সম্পন্ন'; };
-    const f2 = body.querySelector('#hym-fill-2'); if (f2) f2.onclick = () => { fillStep2(); status.textContent = 'ধাপ ২ সম্পন্ন'; };
-    const f4 = body.querySelector('#hym-fill-4'); if (f4) f4.onclick = () => { fillStep4(); status.textContent = 'ধাপ ৪ সম্পন্ন'; };
-    const f5 = body.querySelector('#hym-fill-5'); if (f5) f5.onclick = () => { fillStep5(); status.textContent = 'ধাপ ৫ সম্পন্ন'; };
-    const f6 = body.querySelector('#hym-fill-6'); if (f6) f6.onclick = () => { fillStep6(); status.textContent = 'ধাপ ৬ সম্পন্ন'; };
-    const f7 = body.querySelector('#hym-fill-7'); if (f7) f7.onclick = () => { fillStep7(); status.textContent = 'ধাপ ৭ সম্পন্ন'; };
-    const mta = body.querySelector('#hym-mem-ta'); if (mta) mta.oninput = () => { cfg.memberTexts[cfg.currentMemberTab] = mta.value; saveCfg(); };
-    const f8 = body.querySelector('#hym-fill-8'); if (f8) f8.onclick = () => { if (mta) cfg.memberTexts[cfg.currentMemberTab] = mta.value; saveCfg(); fillStep8(cfg.currentMemberTab); status.textContent = `সদস্য ${cfg.currentMemberTab} সম্পন্ন`; };
-    const f9 = body.querySelector('#hym-fill-9'); if (f9) f9.onclick = () => { fillStep9(); status.textContent = 'ধাপ ৯ সম্পন্ন'; };
-
+    body.querySelectorAll('[data-step]').forEach(b => b.onclick = () => { cfg.manualStep = +b.dataset.step; step = cfg.manualStep; saveCfg(); render(); });
     body.querySelectorAll('[data-ward]').forEach(b => b.onclick = () => { cfg.ward = b.dataset.ward; saveCfg(); render(); });
     body.querySelectorAll('.hym-chip[data-key]').forEach(ch => ch.onclick = () => { cfg[ch.dataset.key] = ch.dataset.val; saveCfg(); render(); });
     body.querySelectorAll('[data-floor]').forEach(b => b.onclick = () => { cfg.floor = b.dataset.floor; saveCfg(); render(); });
-    body.querySelectorAll('[data-mtab]').forEach(b => b.onclick = () => { cfg.currentMemberTab = +b.dataset.mtab; saveCfg(); render(); });
+    body.querySelectorAll('[data-theme]').forEach(b => b.onclick = () => { cfg.theme = b.dataset.theme; saveCfg(); applyTheme(); render(); });
+
+    const bgFile = body.querySelector('#hym-bg-file');
+    if (bgFile) bgFile.onchange = e => {
+      const f = e.target.files && e.target.files[0]; if (!f) return;
+      const r = new FileReader();
+      r.onload = () => {
+        const img = new Image();
+        img.onload = () => {
+          const cv = document.createElement('canvas');
+          const maxW = 600;
+          const scale = Math.min(1, maxW / img.width);
+          cv.width = Math.round(img.width * scale);
+          cv.height = Math.round(img.height * scale);
+          cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height);
+          cfg.bgImg = cv.toDataURL('image/jpeg', 0.72);
+          saveCfg(); applyTheme(); render();
+          status.textContent = 'ব্লার ব্যাকগ্রাউন্ড ছবি সেট হয়েছে';
+        };
+        img.src = r.result;
+      };
+      r.readAsDataURL(f);
+    };
+    const bgClr = body.querySelector('#hym-bg-clear');
+    if (bgClr) bgClr.onclick = () => { cfg.bgImg = ''; saveCfg(); applyTheme(); render(); };
+
+    const ota = body.querySelector('#hym-ocr-ta'); if (ota) ota.oninput = () => { cfg.ocrInput = ota.value; saveCfg(); };
+    const cai = body.querySelector('#hym-copy-ai'); if (cai) cai.onclick = () => { navigator.clipboard.writeText(AI_PROMPT); status.textContent = 'AI Prompt কপি হয়েছে'; };
+    const sub = body.querySelector('#hym-submit-ocr'); if (sub) sub.onclick = () => {
+      if (ota) cfg.ocrInput = ota.value;
+      const docs = parseAllOcr(cfg.ocrInput);
+      cfg.parsedDocs = docs;
+      cfg.memberConfigs = docs.map((d, i) => ({
+        nameIdx: i, relation: i === 0 ? 'নিজ' : (i === 1 ? 'স্বামী' : 'পুত্র'),
+        edu: EDU_OPTS[0], occ: i === 0 ? 'গৃহিণী' : 'বেকার',
+        religion: i === 0 ? (cfg.rel || 'ইসলাম') : (cfg.memberConfigs[0]?.religion || 'ইসলাম'),
+        lit: LIT_OPTS[0]
+      }));
+      saveCfg(); render();
+      status.textContent = `✅ ${docs.length} জন সদস্য পাওয়া গেছে`;
+    };
+
+    body.querySelectorAll('[data-mc]').forEach(el => el.onchange = () => {
+      const [idxStr, key] = el.dataset.mc.split(':');
+      const i = +idxStr;
+      if (!cfg.memberConfigs[i]) cfg.memberConfigs[i] = {};
+      cfg.memberConfigs[i][key] = key === 'nameIdx' ? +el.value : el.value;
+      if (key === 'edu') cfg.memberConfigs[i].lit = getLitFromEdu(el.value);
+      if (i === 0 && key === 'religion') cfg.memberConfigs.forEach(c => c.religion = el.value);
+      saveCfg(); render();
+    });
+
+    const cf = body.querySelector('#hym-confirm-family'); if (cf) cf.onclick = () => {
+      buildFamilyFromConfigs(); render();
+      status.textContent = `✅ প্রস্তুত · মোট ${cfg.totalMembers} জন, <১৮: ${cfg.childUnder18} জন`;
+    };
+
+    const f1 = body.querySelector('#f1'); if (f1) f1.onclick = async () => { await fillStep1(); status.textContent = 'ধাপ ১ সম্পন্ন'; };
+    const f2 = body.querySelector('#f2'); if (f2) f2.onclick = async () => { await fillStep2(); status.textContent = 'ধাপ ২ সম্পন্ন'; };
+    const f4 = body.querySelector('#f4'); if (f4) f4.onclick = async () => { await fillStep4(); status.textContent = 'ধাপ ৪ সম্পন্ন'; };
+    const f5 = body.querySelector('#f5'); if (f5) f5.onclick = async () => { await fillStep5(); status.textContent = 'ধাপ ৫ সম্পন্ন'; };
+    const f6 = body.querySelector('#f6'); if (f6) f6.onclick = async () => { await fillStep6(); status.textContent = 'ধাপ ৬ সম্পন্ন'; };
+    const f7 = body.querySelector('#f7'); if (f7) f7.onclick = async () => { await fillStep7(); status.textContent = 'ধাপ ৭ সম্পন্ন'; };
+    const f9 = body.querySelector('#f9'); if (f9) f9.onclick = async () => { await fillStep9(); status.textContent = 'ধাপ ৯ সম্পন্ন'; };
+    const fa = body.querySelector('#fa-all'); if (fa) fa.onclick = async () => { const c = await fillAllMembers(); status.textContent = `✅ ${c} জন সদস্য ফিল হয়েছে`; };
+
     body.querySelectorAll('[data-cfg]').forEach(i => i.oninput = () => { cfg[i.dataset.cfg] = i.value; saveCfg(); });
-    body.querySelectorAll('[data-rel]').forEach(b => b.onclick = () => { cfg.rel = b.dataset.rel; saveCfg(); render(); });
-    body.querySelectorAll('[data-mar]').forEach(b => b.onclick = () => { cfg.mar = b.dataset.mar; saveCfg(); render(); });
-    const sv = body.querySelector('#hym-save'); if (sv) sv.onclick = () => { saveCfg(); status.textContent = 'সেটিংস সংরক্ষিত'; };
+    const sv = body.querySelector('#save-cfg'); if (sv) sv.onclick = () => { saveCfg(); status.textContent = 'সেভ হয়েছে'; };
   };
 
   const render = () => {
-    if (cfg.manualStep) step = cfg.manualStep; else step = detectStep();
-    cfg.activeStep = step; saveCfg(); updateTitle();
-    dock.querySelector('#tab-gen').classList.toggle('on', activeTab==='gen');
-    dock.querySelector('#tab-auto').classList.toggle('on', activeTab==='auto');
-    body.innerHTML = activeTab==='auto' ? (renderAuto() + renderStep6to9()) : renderGen();
+    step = cfg.manualStep ? cfg.manualStep : detectStep();
+    title.textContent = `AL MUHID · ধাপ ${['১','২','৩','৪','৫','৬','৭','৮','৯'][step-1]||step} · ${stepNames[step]||''}`;
+    body.innerHTML = activeTab === 'auto' ? renderAuto() : renderGen();
     bind();
   };
 
-  dock.querySelector('#tab-gen').onclick = () => { activeTab='gen'; render(); };
-  dock.querySelector('#tab-auto').onclick = () => { activeTab='auto'; render(); };
-  dock.querySelector('#hym-theme').onclick = () => dock.classList.toggle('dark');
+  dock.querySelector('#tab-gen').onclick = () => { activeTab = 'gen'; render(); };
+  dock.querySelector('#tab-auto').onclick = () => { activeTab = 'auto'; render(); };
+  dock.querySelector('#hym-th').onclick = () => {
+    const keys = Object.keys(THEMES);
+    cfg.theme = keys[(keys.indexOf(cfg.theme) + 1) % keys.length];
+    saveCfg(); applyTheme();
+  };
 
-  // Size + / −
-  let w = 410, h = 580;
-  dock.querySelector('#hym-size-inc').onclick = () => { w = Math.min(620, w+40); h = Math.min(760, h+40); dock.style.width = w+'px'; dock.style.height = h+'px'; };
-  dock.querySelector('#hym-size-dec').onclick = () => { w = Math.max(310, w-40); h = Math.max(300, h-40); dock.style.width = w+'px'; dock.style.height = h+'px'; };
-
-  // Minimize
+  let w = 430, h = 630;
+  dock.querySelector('#hym-inc').onclick = () => { w = Math.min(640, w+40); h = Math.min(780, h+40); dock.style.width = w+'px'; dock.style.height = h+'px'; };
+  dock.querySelector('#hym-dec').onclick = () => { w = Math.max(300, w-40); h = Math.max(300, h-40); dock.style.width = w+'px'; dock.style.height = h+'px'; };
   let min = false;
-  dock.querySelector('#hym-min').onclick = () => {
-    min = !min;
-    body.style.display = min ? 'none' : 'flex';
-    dock.querySelector('.hym-tabs').style.display = min ? 'none' : 'grid';
-    dock.querySelector('.hym-ft').style.display = min ? 'none' : 'flex';
-    dock.style.height = min ? '50px' : h+'px';
-  };
+  dock.querySelector('#hym-min').onclick = () => { min = !min; body.style.display = min?'none':'flex'; dock.querySelector('.hym-tabs').style.display = min?'none':'grid'; dock.querySelector('.hym-ft').style.display = min?'none':'flex'; dock.style.height = min?'48px':h+'px'; };
 
-  // Move Mode & Drag
-  let moveMode = false;
-  const moveBtn = dock.querySelector('#hym-move');
-  moveBtn.onclick = () => { moveMode = !moveMode; moveBtn.classList.toggle('active', moveMode); status.textContent = moveMode ? 'মুভ মোড অন — ড্র্যাগ করুন' : 'মুভ মোড অফ'; };
-  let drag = 0, dx = 0, dy = 0;
-  const startDrag = (e) => {
-    if (!moveMode && e.target !== dock.querySelector('#hym-hd') && !e.target.closest('#hym-hd')) return;
+  let mv = false, drag = 0, dx = 0, dy = 0;
+  const mvBtn = dock.querySelector('#hym-move');
+  mvBtn.onclick = () => { mv = !mv; mvBtn.classList.toggle('active', mv); status.textContent = mv ? 'মুভ মোড অন' : 'মুভ মোড অফ'; };
+  const sDrag = e => {
+    if (!mv && !e.target.closest('#hym-hd')) return;
     drag = 1;
-    const cx = e.touches ? e.touches[0].clientX : e.clientX;
-    const cy = e.touches ? e.touches[0].clientY : e.clientY;
-    dx = cx - dock.offsetLeft; dy = cy - dock.offsetTop;
+    const x = e.touches ? e.touches[0].clientX : e.clientX;
+    const y = e.touches ? e.touches[0].clientY : e.clientY;
+    dx = x - dock.offsetLeft; dy = y - dock.offsetTop;
   };
-  const doDrag = (e) => {
+  const dDrag = e => {
     if (!drag) return;
-    const cx = e.touches ? e.touches[0].clientX : e.clientX;
-    const cy = e.touches ? e.touches[0].clientY : e.clientY;
-    dock.style.left = Math.max(0, cx - dx) + 'px';
-    dock.style.top = Math.max(0, cy - dy) + 'px';
+    const x = e.touches ? e.touches[0].clientX : e.clientX;
+    const y = e.touches ? e.touches[0].clientY : e.clientY;
+    dock.style.left = Math.max(0, x-dx)+'px'; dock.style.top = Math.max(0, y-dy)+'px';
     dock.style.right = 'auto'; dock.style.bottom = 'auto';
   };
-  dock.addEventListener('mousedown', startDrag);
-  document.addEventListener('mousemove', doDrag);
-  document.addEventListener('mouseup', () => drag = 0);
-  dock.addEventListener('touchstart', startDrag, { passive: true });
-  document.addEventListener('touchmove', doDrag, { passive: true });
-  document.addEventListener('touchend', () => drag = 0);
+  dock.addEventListener('mousedown', sDrag); document.addEventListener('mousemove', dDrag); document.addEventListener('mouseup', () => drag = 0);
+  dock.addEventListener('touchstart', sDrag, { passive: true }); document.addEventListener('touchmove', dDrag, { passive: true }); document.addEventListener('touchend', () => drag = 0);
 
   render();
 })();

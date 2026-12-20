@@ -4,14 +4,14 @@
   const old = document.getElementById(DOCK_ID);
   if (old) { old.style.display = 'flex'; return; }
 
-  const CFG_KEY = 'al_muhid_cfg_v15';
+  const CFG_KEY = 'al_muhid_cfg_v151';
   const DEF = {
     theme: 'sunset', bgImg: '', autoSync: true,
     post: '2270', addr: '',
     div: 'ময়মনসিংহ', dist: 'ময়মনসিংহ', upazila: 'গৌরীপুর',
     areaType: 'উপজেলা', subLoc: 'পৌরসভা', pourashava: 'GAURIPUR PAURASHAVA',
     mar: 'বিবাহিত', rel: 'ইসলাম', own: 'নিজস্ব', bank: 'সোনালী ব্যাংক', branch: 'গৌরীপুর শাখা',
-    mfs: 'কোন হিসাব খোলা নাই', floor: 'ঢালাই', ward: 'ওয়ার্ড নং ০৫',
+    mfs: 'কোন হিসাব খোলা নাই', floor: 'উভয়', ward: 'ওয়ার্ড নং ০৫',
     maleCount: '', femaleCount: '', totalMembers: '৩', childUnder18: '০',
     roomCount: '১', headAge: '৪১-৫৯ বছর', headEdu: 'নিরক্ষর',
     spouseEdu: 'স্বামী নেই/ প্রযোজ্য নয়',
@@ -54,71 +54,184 @@
     } catch { return false; }
   };
 
-  const setDrop = async (e, target) => {
-    if (!e || !target) return false;
-    const trg = norm(target);
-    if (e.tagName === 'SELECT') {
-      const o = [...e.options].find(x => norm(x.textContent).includes(trg) || trg.includes(norm(x.textContent)));
-      if (o) { e.value = o.value; fireAll(e); return true; }
+  const dispatchClick = el => {
+    if (!el) return;
+    const o = { bubbles: true, cancelable: true, composed: true, view: window };
+    try { el.dispatchEvent(new PointerEvent('pointerdown', o)); } catch {}
+    try { el.dispatchEvent(new MouseEvent('mousedown', o)); } catch {}
+    try { el.dispatchEvent(new PointerEvent('pointerup', o)); } catch {}
+    try { el.dispatchEvent(new MouseEvent('mouseup', o)); } catch {}
+    try { el.dispatchEvent(new MouseEvent('click', o)); } catch {}
+    try { el.click && el.click(); } catch {}
+  };
+
+  const getFieldLabel = el => {
+    let parts = [];
+    if (el.id) { try { const l = document.querySelector(`label[for="${CSS.escape(el.id)}"]`); if (l) parts.push(l.innerText); } catch {} }
+    if (el.getAttribute('aria-label')) parts.push(el.getAttribute('aria-label'));
+    if (el.placeholder) parts.push(el.placeholder);
+    const addPrev = n => { if (n && n.innerText && n.innerText.trim().length && n.innerText.length < 120 && !n.querySelector('input,select,textarea')) parts.push(n.innerText); };
+    addPrev(el.previousElementSibling);
+    if (el.parentElement) {
+      addPrev(el.parentElement.previousElementSibling);
+      const lab = el.parentElement.querySelector(':scope > label, :scope > .form-label, :scope > legend');
+      if (lab) parts.push(lab.innerText);
+    }
+    let cur = el, d = 0;
+    while (cur && d < 2) {
+      const par = cur.parentElement; if (!par) break;
+      let sib = cur.previousElementSibling, c = 0;
+      while (sib && c < 2) { addPrev(sib); sib = sib.previousElementSibling; c++; }
+      cur = par; d++;
+    }
+    return norm(parts.join(' '));
+  };
+
+  const isExcludedInput = el => {
+    if (!el || el.closest('#' + DOCK_ID)) return true;
+    if (el.closest('aside,nav,[class*="sidebar"],[class*="sidenav"],[role="navigation"]')) return true;
+    const tx = getFieldLabel(el);
+    if (/(ভাতা কার্যক্রম|ডাটা কার্যক্রম)/.test(tx)) return true;
+    return false;
+  };
+
+  const getStepVisibleInputs = () => {
+    const texts = [...document.querySelectorAll('input[type="text"],input[type="number"],input:not([type]),select,textarea')]
+      .filter(el => isVis(el) && !isExcludedInput(el));
+    const radios = [...document.querySelectorAll('input[type="radio"]')]
+      .filter(el => isVis(el) && !isExcludedInput(el));
+    const checkboxes = [...document.querySelectorAll('input[type="checkbox"]')]
+      .filter(el => isVis(el) && !isExcludedInput(el));
+    return { texts, radios, checkboxes };
+  };
+
+  const getPopupOptionElements = anchorEl => {
+    const out = [];
+    const seen = new Set();
+    const add = el => {
+      if (!el || seen.has(el) || !isVis(el) || el.closest('#' + DOCK_ID)) return;
+      const txt = (el.innerText || '').trim();
+      if (!txt || txt.length > 90) return;
+      if (el.querySelector('input,select,textarea')) return;
+      const childSame = [...el.children].some(ch => norm(ch.innerText || '') === norm(txt));
+      if (childSame) return;
+      seen.add(el);
+      out.push({ el, text: norm(txt) });
+    };
+    [...document.querySelectorAll('[role="option"]')].forEach(add);
+    if (out.length) return out;
+
+    const rect = anchorEl.getBoundingClientRect();
+    const cands = [...document.querySelectorAll('[role="listbox"],[role="menu"],.ant-select-dropdown,[class*="dropdown"],[class*="popup"],[class*="menu"],[class*="overlay"],[class*="portal"],[class*="listbox"],[class*="options"]')]
+      .filter(el => {
+        if (!isVis(el) || el.closest('#' + DOCK_ID)) return false;
+        const r = el.getBoundingClientRect();
+        return r.width > 20 && r.height > 10 && r.width < 900 && r.height < 800;
+      });
+    [...document.querySelectorAll('body *')].forEach(el => {
+      if (!isVis(el) || el.closest('#' + DOCK_ID)) return;
+      const cs = getComputedStyle(el);
+      if ((cs.position === 'absolute' || cs.position === 'fixed') && (parseInt(cs.zIndex || '0', 10) || 0) >= 50) {
+        const r = el.getBoundingClientRect();
+        if (r.width > 20 && r.height > 10 && r.width < 900 && r.height < 800 && el.innerText && el.innerText.trim().length < 800) cands.push(el);
+      }
+    });
+    const scored = cands.map(el => {
+      const r = el.getBoundingClientRect();
+      const dy = Math.min(Math.abs(r.top - rect.bottom), Math.abs(r.bottom - rect.top), Math.abs(r.top - rect.top));
+      const dx = Math.abs(r.left - rect.left);
+      return { el, score: dy * 2 + dx };
+    }).filter(x => x.score < 950).sort((a, b) => a.score - b.score);
+
+    scored.slice(0, 3).forEach(x => {
+      [...x.el.querySelectorAll('li,[role="option"],button,[class*="option"],[class*="item"],div,span')].forEach(add);
+    });
+    return out;
+  };
+
+  const setDrop = async (el, target) => {
+    if (!el || target === undefined || target === null) return false;
+    const targetStr = String(target).trim();
+    const trg = norm(targetStr);
+    if (!trg) return false;
+
+    if (el.tagName === 'SELECT') {
+      const opt = [...el.options].find(o => norm(o.textContent) === trg)
+        || [...el.options].find(o => norm(o.textContent).includes(trg) || trg.includes(norm(o.textContent)));
+      if (opt) { el.value = opt.value; fireAll(el); return true; }
       return false;
     }
+
+    try { el.scrollIntoView({ block: 'center' }); } catch {}
+    await wait(60);
+
+    const ctrl = el.closest('[class*="select-selector"],[class*="select"],[role="combobox"],[class*="control"]') || el.parentElement || el;
+    dispatchClick(ctrl);
+    if (ctrl !== el) try { el.focus(); } catch {}
+
+    let options = [];
+    for (let i = 0; i < 6; i++) {
+      await wait(120);
+      options = getPopupOptionElements(el);
+      if (options.length) break;
+    }
+    if (!options.length) {
+      dispatchClick(el);
+      for (let i = 0; i < 6; i++) {
+        await wait(120);
+        options = getPopupOptionElements(el);
+        if (options.length) break;
+      }
+    }
+
+    if (options.length) {
+      let exact = options.filter(o => o.text === trg);
+      let partial = options.filter(o => o.text.includes(trg) || trg.includes(o.text));
+      let list = exact.length ? exact : partial;
+      if (list.length) {
+        list.sort((a, b) => a.text.length - b.text.length);
+        let clickEl = list[0].el;
+        const optAnc = clickEl.closest('[role="option"],li,[class*="option"]');
+        if (optAnc) clickEl = optAnc;
+        try { clickEl.scrollIntoView({ block: 'nearest' }); } catch {}
+        dispatchClick(clickEl);
+        await wait(160);
+        return true;
+      }
+    }
+
     try {
-      e.scrollIntoView({ block: 'center' });
-      await wait(60);
-      const wrapper = e.closest('.ant-select-selector, [class*="select-selector"], [class*="control"], [role="combobox"], [class*="select"]') || e.parentElement || e;
-      [e, e.parentElement, wrapper].filter(Boolean).forEach(t => {
-        ['mousedown','mouseup','click'].forEach(ev => {
-          try { t.dispatchEvent(new MouseEvent(ev, { bubbles: true, cancelable: true })); } catch {}
-        });
-      });
-      try { e.focus(); e.click(); } catch {}
+      el.focus();
+      if (el.select) el.select();
+      document.execCommand('insertText', false, targetStr);
+      const proto = el.tagName === 'TEXTAREA' ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype;
+      const desc = Object.getOwnPropertyDescriptor(proto, 'value');
+      if (desc && desc.set) desc.set.call(el, targetStr);
+      el.dispatchEvent(new Event('input', { bubbles: true, composed: true }));
+      el.dispatchEvent(new Event('change', { bubbles: true, composed: true }));
+      await wait(350);
+      options = getPopupOptionElements(el);
+      const m = options.find(o => o.text.includes(trg));
+      if (m) { dispatchClick(m.el); await wait(150); return true; }
+      try { el.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', code: 'Enter', keyCode: 13, which: 13, bubbles: true })); } catch {}
+      await wait(120);
     } catch {}
-    await wait(380);
-    const popups = [...document.querySelectorAll(
-      '.ant-select-dropdown:not(.ant-select-dropdown-hidden), [role="listbox"], [class*="dropdown"], [class*="popup"], [class*="menu"]'
-    )].filter(el => isVis(el) && !el.closest('#' + DOCK_ID));
-    let opts = [];
-    popups.forEach(p => {
-      opts.push(...[...p.querySelectorAll('[role="option"], li, [class*="option"], .dropdown-item, div, span')].filter(x => {
-        if (!isVis(x) || x.querySelector('input,select,textarea')) return false;
-        const tx = norm(x.innerText || '');
-        return tx && tx.length < 85 && (tx === trg || tx.includes(trg) || trg.includes(tx));
-      }));
-    });
-    if (!opts.length) {
-      opts = [...document.querySelectorAll('[role="option"], .ant-select-item-option, [class*="option"]')].filter(x => {
-        if (!isVis(x) || x.closest('#' + DOCK_ID)) return false;
-        const tx = norm(x.innerText || '');
-        return tx && tx.length < 85 && (tx === trg || tx.includes(trg) || trg.includes(tx));
-      });
-    }
-    if (opts.length) {
-      opts.sort((a, b) => (a.innerText || '').length - (b.innerText || '').length);
-      const best = opts[0];
-      try { best.scrollIntoView({ block: 'nearest' }); } catch {}
-      ['mouseover','mousedown','mouseup','click'].forEach(ev => {
-        try { best.dispatchEvent(new MouseEvent(ev, { bubbles: true, cancelable: true })); } catch {}
-      });
-      await wait(100);
-      return true;
-    }
-    setText(e, target);
-    await wait(300);
-    const typed = [...document.querySelectorAll('[role="option"], .ant-select-item-option, [class*="option"]')].filter(x => isVis(x) && !x.closest('#'+DOCK_ID) && norm(x.innerText).includes(trg));
-    if (typed.length) {
-      ['mousedown','mouseup','click'].forEach(ev => typed[0].dispatchEvent(new MouseEvent(ev, { bubbles: true, cancelable: true })));
-      await wait(100);
-      return true;
-    }
     return false;
   };
 
   const pickCheck = lbl => {
     const t = norm(lbl);
-    const labels = [...document.querySelectorAll('label,span,td,div')].filter(x => isVis(x) && !x.closest('#'+DOCK_ID) && norm(x.innerText).includes(t) && norm(x.innerText).length < 90);
+    const labels = [...document.querySelectorAll('label,span,td,div')]
+      .filter(x => isVis(x) && !x.closest('#' + DOCK_ID) && norm(x.innerText).includes(t) && norm(x.innerText).length < 100);
     for (const l of labels) {
-      const c = l.querySelector('input[type="checkbox"]') || l.closest('label,div,td')?.querySelector('input[type="checkbox"]');
+      let c = l.querySelector('input[type="checkbox"]');
+      if (!c && l.getAttribute('for')) {
+        const f = document.getElementById(l.getAttribute('for'));
+        if (f && f.type === 'checkbox') c = f;
+      }
+      if (!c) c = l.closest('label,div,td,tr')?.querySelector('input[type="checkbox"]');
       if (c && !c.checked) { c.click(); fireAll(c); return true; }
+      if (c && c.checked) return true;
     }
     return false;
   };
@@ -358,7 +471,7 @@
 
     saveCfg();
   };
-  const detectStep = () => {
+const detectStep = () => {
     const T = document.body.innerText || '';
     if (/সদস্য\s*[-–]?\s*[১1]/.test(T) && /জীবিকা|পেশা/.test(T)) return 8;
     if (/অর্থ ব্যবহার/.test(T) && /খাদ্য/.test(T)) return 9;
@@ -372,97 +485,88 @@
     return cfg.activeStep || 1;
   };
 
-  const getInputsByStepSection = (step, expectedCount) => {
-    const headerMap = {
-      1: ['যাচাইকরণ'], 2: ['ব্যক্তিগত তথ্য'], 4: ['যোগাযোগের তথ্য'],
-      5: ['ফ্যামিলি কার্ড অনুযায়ী বিস্তারিত'], 6: ['ব্যাংক/এমএফএস', 'ব্যাংক তথ্য'],
-      7: ['যোগ্যতার অন্যান্য তথ্য'], 9: ['অর্থ ব্যবহার']
-    };
-    const keys = headerMap[step] || [];
-    const heads = [...document.querySelectorAll('h1,h2,h3,h4,h5,h6,div,span,p,strong')].filter(el => {
-      if (!isVis(el) || el.closest('#' + DOCK_ID)) return false;
-      const t = norm(el.innerText || '');
-      return t.length > 0 && t.length < 55 && keys.some(k => t.includes(norm(k)));
-    });
-    const head = heads[heads.length - 1];
-    if (head) {
-      let cont = head.parentElement, guard = 0;
-      while (cont && cont.querySelectorAll('input[type="text"],input[type="number"],select').length < expectedCount && guard < 6) { cont = cont.parentElement; guard++; }
-      if (cont) {
-        const vis = [...cont.querySelectorAll('input[type="text"],input[type="number"],select')].filter(el => isVis(el) && !el.closest('#'+DOCK_ID));
-        if (vis.length >= expectedCount - 2) return vis;
-      }
-    }
-    return [...document.querySelectorAll('input[type="text"],input[type="number"],select')].filter(el => {
-      if (!isVis(el) || el.closest('#'+DOCK_ID)) return false;
-      const lb = norm(el.placeholder || el.value || '');
-      return !/ফ্যামিলি কার্ড|ভাতা কার্যক্রম/.test(lb);
-    });
-  };
-
   const fillStep1 = async () => {
     const m = cfg.members[1] || {};
-    const inp = getInputsByStepSection(1, 5);
-    const r = [...document.querySelectorAll('input[type="radio"]')].find(x => isVis(x) && !x.closest('#'+DOCK_ID) && x.value === '1');
+    const { texts, radios } = getStepVisibleInputs();
+    const r = radios.find(x => x.value === '1' && /এনআইডি|জাতীয় পরিচিতি/.test(norm(x.closest('label,div')?.innerText || '')))
+      || radios.find(x => x.value === '1');
     if (r && !r.checked) { r.click(); fireAll(r); }
-    if (m.bn && inp[0]) setText(inp[0], m.bn);
-    if (m.en && inp[1]) setText(inp[1], m.en);
-    if (m.nid && inp[2]) setText(inp[2], m.nid);
-    if (m.dob && inp[3]) setText(inp[3], m.dob);
-    if (inp[4]) await setDrop(inp[4], m.gender || 'নারী');
+    if (m.bn && texts[0]) setText(texts[0], m.bn);
+    if (m.en && texts[1]) setText(texts[1], m.en);
+    if (m.nid && texts[2]) setText(texts[2], m.nid);
+    if (m.dob && texts[3]) setText(texts[3], m.dob);
+    if (texts[4]) await setDrop(texts[4], m.gender || 'নারী');
   };
 
   const fillStep2 = async () => {
     const m = cfg.members[1] || {};
-    const inp = getInputsByStepSection(2, 9);
-    if (m.faBn && inp[0]) setText(inp[0], m.faBn);
-    if (m.faEn && inp[1]) setText(inp[1], m.faEn);
-    if (m.moBn && inp[2]) setText(inp[2], m.moBn);
-    if (m.moEn && inp[3]) setText(inp[3], m.moEn);
-    await wait(100);
-    if (inp[5]) await setDrop(inp[5], m.marital || cfg.mar);
+    const { texts } = getStepVisibleInputs();
+    if (m.faBn && texts[0]) setText(texts[0], m.faBn);
+    if (m.faEn && texts[1]) setText(texts[1], m.faEn);
+    if (m.moBn && texts[2]) setText(texts[2], m.moBn);
+    if (m.moEn && texts[3]) setText(texts[3], m.moEn);
+    await wait(120);
+    if (texts[5]) await setDrop(texts[5], m.marital || cfg.mar);
     await wait(160);
-    if (inp[6]) await setDrop(inp[6], m.religion || cfg.rel);
-    if (inp[7] && !inp[7].value.trim()) setText(inp[7], 'বাংলাদেশী');
-    if (inp[8] && m.age && !inp[8].value.trim()) setText(inp[8], String(m.age));
+    if (texts[6]) await setDrop(texts[6], m.religion || cfg.rel);
+    if (texts[7] && !texts[7].value.trim()) setText(texts[7], 'বাংলাদেশী');
+    if (texts[8] && m.age && !texts[8].value.trim()) setText(texts[8], String(m.age));
   };
 
   const fillStep4 = async () => {
-    const inp = getInputsByStepSection(4, 8);
+    const { texts } = getStepVisibleInputs();
     const vals = [cfg.div, cfg.dist, cfg.areaType, cfg.upazila, cfg.subLoc, cfg.pourashava, cfg.ward];
-    for (let i = 0; i < vals.length; i++) { if (inp[i]) { await setDrop(inp[i], vals[i]); await wait(180); } }
-    if (inp[7]) setText(inp[7], cfg.post || '2270');
-    if (inp[8] && cfg.addr) setText(inp[8], cfg.addr);
+    for (let i = 0; i < vals.length; i++) {
+      if (texts[i]) { await setDrop(texts[i], vals[i]); await wait(300); }
+    }
+    if (texts[7]) setText(texts[7], cfg.post || '2270');
   };
 
   const fillStep5 = async () => {
-    const inp = getInputsByStepSection(5, 8);
+    const { texts } = getStepVisibleInputs();
     const vals = [cfg.maleCount || '১', cfg.femaleCount || '১', '০', 'না', cfg.mfs || 'কোন হিসাব খোলা নাই', '০', '০', '০'];
-    for (let i = 0; i < vals.length; i++) { if (inp[i]) { await setDrop(inp[i], vals[i]); await wait(180); } }
+    for (let i = 0; i < vals.length; i++) {
+      if (texts[i]) { await setDrop(texts[i], vals[i]); await wait(220); }
+    }
   };
 
   const fillStep6 = async () => {
-    const inp = getInputsByStepSection(6, 2);
-    if (inp[0]) await setDrop(inp[0], cfg.own || 'নিজস্ব');
-    await wait(150);
-    if (inp[1]) await setDrop(inp[1], cfg.branch || 'গৌরীপুর শাখা');
+    const { texts } = getStepVisibleInputs();
+    let doneOwn = false, doneBr = false, doneBank = false;
+    for (const el of texts) {
+      const lb = getFieldLabel(el);
+      if (!doneOwn && /মালিকানা/.test(lb)) { await setDrop(el, cfg.own || 'নিজস্ব'); doneOwn = true; await wait(180); }
+      else if (!doneBank && /ব্যাংকের নাম/.test(lb)) { await setDrop(el, cfg.bank || 'সোনালী ব্যাংক'); doneBank = true; await wait(180); }
+      else if (!doneBr && /শাখা/.test(lb)) { await setDrop(el, cfg.branch || 'গৌরীপুর শাখা'); doneBr = true; await wait(180); }
+    }
+    if (!doneOwn && texts[0]) await setDrop(texts[0], cfg.own || 'নিজস্ব');
+    if (!doneBr && texts[1]) await setDrop(texts[1], cfg.branch || 'গৌরীপুর শাখা');
   };
 
   const fillStep7 = async () => {
-    const inp = getInputsByStepSection(7, 20);
+    const { texts } = getStepVisibleInputs();
     const vals = [
-      'না', 'জেলা পৌরসভা/উপজেলার পৌরসভা/যে কোন পৌরসভায়', 'নিজস্ব',
-      cfg.totalMembers || '৩', cfg.childUnder18 || '০', cfg.headAge || '৪১-৫৯ বছর',
-      cfg.headEdu || 'নিরক্ষর', cfg.spouseEdu || 'স্বামী নেই/ প্রযোজ্য নয়',
-      'না', 'না', 'টিন/কাঠ', 'টিন/কাঠের', 'টিউবওয়েল',
-      'খড়/পাতা/তুষ/ভুষি', '০ কেজি', 'স্যানিটারি/ উন্নত ল্যাট্রিন',
-      'জাতীয় গ্রিড', '০.৫০ একর বা তার কম', 'না', 'অকৃষি খাতে শ্রম', '০ কেজি',
+      'না',
+      'জেলা পৌরসভা/উপজেলার পৌরসভা/যে কোন পৌরসভায়',
+      'নিজস্ব',
+      cfg.totalMembers || '৩',
+      cfg.childUnder18 || '০',
+      cfg.headAge || '৪১-৫৯ বছর',
+      cfg.headEdu || 'নিরক্ষর',
+      cfg.spouseEdu || 'স্বামী নেই/ প্রযোজ্য নয়',
+      'না', 'না',
+      'টিন/কাঠ', 'টিন/কাঠের', 'টিউবওয়েল',
+      'খড়/পাতা/তুষ/ভুষি', '০ কেজি',
+      'স্যানিটারি/ উন্নত ল্যাট্রিন', 'জাতীয় গ্রিড',
+      '০.৫০ একর বা তার কম', 'না', 'অকৃষি খাতে শ্রম', '০ কেজি',
       en2bn(cfg.roomCount || '১')
     ];
-    for (let i = 0; i < vals.length && i < inp.length; i++) { if (inp[i]) { await setDrop(inp[i], vals[i]); await wait(150); } }
-    if (cfg.floor === 'ঢালাই' || cfg.floor === 'উভয়') pickCheck('ঢালাই');
-    if (cfg.floor === 'মাটি' || cfg.floor === 'উভয়') pickCheck('মাটি');
-    ['মোবাইল ফোন', 'বৈদ্যুতিক পাখা', 'খাট', 'টিউবওয়েল'].forEach(k => pickCheck(k));
+    for (let i = 0; i < vals.length && i < texts.length; i++) {
+      if (texts[i]) { await setDrop(texts[i], vals[i]); await wait(180); }
+    }
+    if (cfg.floor === 'ঢালাই' || cfg.floor === 'উভয়') pickCheck('ঢালাই');
+    if (cfg.floor === 'মাটি' || cfg.floor === 'উভয়') pickCheck('মাটি');
+    ['মোবাইল ফোন', 'খাট', 'বৈদ্যুতিক পাখা', 'টিউবওয়েল'].forEach(k => pickCheck(k));
   };
 
   const fillStep9 = async () => {
@@ -470,32 +574,20 @@
     const vals = hasStudent
       ? [1000, 200, 200, 300, 500, 0, 200, 100, 0]
       : [1200, 200, 0, 300, 500, 0, 200, 100, 0];
-    const nums = [...document.querySelectorAll('input[type="number"]')].filter(el => isVis(el) && !el.closest('#' + DOCK_ID));
-    for (let i = 0; i < vals.length && i < nums.length; i++) { setText(nums[i], String(vals[i])); await wait(90); }
+    const nums = [...document.querySelectorAll('input[type="number"]')]
+      .filter(el => isVis(el) && !isExcludedInput(el));
+    for (let i = 0; i < vals.length && i < nums.length; i++) {
+      setText(nums[i], String(vals[i]));
+      await wait(90);
+    }
   };
-  const getMemberInputs = idx => {
-    const bn = ['১','২','৩','৪','৫'][idx - 1];
-    const firstHead = [...document.querySelectorAll('h1,h2,h3,h4,h5,h6,div,span,strong,p')].find(el => {
-      if (!isVis(el) || el.closest('#' + DOCK_ID)) return false;
-      const t = norm(el.innerText || '');
-      return t.length > 0 && t.length < 45 && (/^সদস্য\s*[-–]?\s*[১1]\b/.test(t) || /^সদস্য\s*[-–]?\s*1\b/.test(t));
-    });
-    const after = el => {
-      if (!firstHead) return true;
-      return !!(firstHead.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING) && el !== firstHead;
-    };
-    const allTexts = [...document.querySelectorAll('input[type="text"],input[type="number"],select')].filter(el => {
-      if (!isVis(el) || el.closest('#' + DOCK_ID)) return false;
-      if (!after(el)) return false;
-      const v = norm(el.value || '');
-      return !(v === norm('ফ্যামিলি কার্ড') || v === norm('ভাতা কার্যক্রম'));
-    });
-    const allRadios = [...document.querySelectorAll('input[type="radio"]')].filter(el => isVis(el) && !el.closest('#' + DOCK_ID) && after(el));
+const getMemberInputs = idx => {
+    const { texts, radios } = getStepVisibleInputs();
     const startT = (idx - 1) * 15;
     const startR = (idx - 1) * 12;
     return {
-      texts: allTexts.slice(startT, startT + 15),
-      radios: allRadios.slice(startR, startR + 12)
+      texts: texts.slice(startT, startT + 15),
+      radios: radios.slice(startR, startR + 12)
     };
   };
 
@@ -507,35 +599,35 @@
     if (d.bn && texts[0]) setText(texts[0], d.bn);
     if (d.en && texts[1]) setText(texts[1], d.en);
     if (texts[2]) await setDrop(texts[2], d.rel || (idx === 1 ? 'নিজ' : 'পুত্র'));
-    await wait(100);
+    await wait(120);
     if (d.faBn && texts[3]) setText(texts[3], d.faBn);
     if (d.moBn && texts[4]) setText(texts[4], d.moBn);
     if (texts[5]) await setDrop(texts[5], d.gender || 'নারী');
-    await wait(100);
+    await wait(120);
     if (texts[6]) await setDrop(texts[6], d.marital || (idx === 1 ? 'বিবাহিত' : 'অবিবাহিত'));
-    await wait(100);
+    await wait(120);
     if (texts[7]) await setDrop(texts[7], d.religion || cfg.rel);
     if (d.dob && texts[8]) setText(texts[8], d.dob);
     if (d.nid && texts[9]) setText(texts[9], d.nid);
 
     if (texts[10]) await setDrop(texts[10], d.lit || 'কোনোটিই পারেন না');
-    await wait(90);
+    await wait(100);
     if (texts[11]) await setDrop(texts[11], d.edu || 'নিরক্ষর/কোনো শিক্ষা প্রতিষ্ঠানে যায়নি');
-    await wait(90);
+    await wait(100);
     if (texts[12]) await setDrop(texts[12], d.occ || (idx === 1 ? 'গৃহিণী' : 'বেকার'));
-    await wait(90);
+    await wait(100);
     if (texts[13]) await setDrop(texts[13], d.health || 'কর্মক্ষম');
-    await wait(90);
+    await wait(100);
     if (texts[14] && d.income !== '' && d.income !== undefined) setText(texts[14], String(d.income));
 
     const groups = [];
     radios.forEach(r => { if (r.name && !groups.includes(r.name)) groups.push(r.name); });
     const pickNo = grp => {
-      const t = grp.find(r => r.value === '0') || grp.find(r => norm(r.closest('label')?.innerText || r.parentElement?.innerText || '').includes('না')) || grp[grp.length - 1];
+      const t = grp.find(r => r.value === '0') || grp[grp.length - 1];
       if (t && !t.checked) { t.click(); fireAll(t); }
     };
     const pickYes = grp => {
-      const t = grp.find(r => r.value === '1') || grp.find(r => norm(r.closest('label')?.innerText || r.parentElement?.innerText || '').includes('হ্যাঁ')) || grp[0];
+      const t = grp.find(r => r.value === '1') || grp[0];
       if (t && !t.checked) { t.click(); fireAll(t); }
     };
     if (groups.length) {
@@ -551,7 +643,7 @@
       for (let gi = 2; gi < groups.length; gi++) {
         const gr = radios.filter(r => r.name === groups[gi]);
         pickNo(gr);
-        await wait(60);
+        await wait(70);
       }
     }
     return true;
@@ -582,7 +674,7 @@
     else if (s === 8) await fillAllMembers();
     else if (s === 9) await fillStep9();
   };
-  const THEMES = {
+const THEMES = {
     sunset: { bg: 'linear-gradient(135deg, rgba(255,94,58,0.86), rgba(255,153,102,0.68), rgba(138,43,226,0.76))' },
     violet: { bg: 'linear-gradient(135deg, rgba(88,86,214,0.88), rgba(155,89,182,0.72), rgba(52,152,219,0.78))' },
     carbon: { bg: 'linear-gradient(135deg, rgba(16,20,30,0.94), rgba(30,36,52,0.9))' },
@@ -654,7 +746,7 @@
     <button class="hym-tab on" id="tab-auto">অটো-ফিল বোর্ড</button>
   </div>
   <div class="hym-body" id="hym-body"></div>
-  <div class="hym-ft"><span id="hym-status">প্রস্তুত</span><span>AL MUHID · v15</span></div>
+  <div class="hym-ft"><span id="hym-status">প্রস্তুত</span><span>AL MUHID · v15.1</span></div>
 </div>`;
   document.body.appendChild(dock);
   const body = dock.querySelector('#hym-body'), title = dock.querySelector('#hym-title'), status = dock.querySelector('#hym-status'), timerEl = dock.querySelector('#hym-timer');
@@ -668,7 +760,7 @@
     dock.style.color = cfg.theme === 'frost' && !cfg.bgImg ? '#1c1c1e' : '#ffffff';
   };
   applyTheme();
-  let activeTab = 'auto', step = detectStep(), sec = 0;
+let activeTab = 'auto', step = detectStep(), sec = 0;
   const stepNames = {1:'যাচাইকরণ',2:'ব্যক্তিগত',3:'ছবি',4:'যোগাযোগ',5:'প্রোগ্রাম',6:'ব্যাংক',7:'যোগ্যতা',8:'সদস্য ফরম',9:'অর্থ ব্যবহার'};
   setInterval(() => { sec++; timerEl.textContent = `⏱ ${String(Math.floor(sec/60)).padStart(2,'0')}:${String(sec%60).padStart(2,'0')}`; }, 1000);
 
@@ -746,9 +838,10 @@
         <label class="hym-lbl">খানাপ্রধান শিক্ষা<input class="hym-inp" data-cfg="headEdu" value="${cfg.headEdu}"></label>
         <label class="hym-lbl">স্বামীর শিক্ষা<input class="hym-inp" data-cfg="spouseEdu" value="${cfg.spouseEdu}"></label>
       </div>
-      <div class="hym-grid2">
-        <button class="hym-btn soft ${cfg.floor==='ঢালাই'?'on':''}" data-floor="ঢালাই">ফ্লোর: ঢালাই</button>
-        <button class="hym-btn soft ${cfg.floor==='মাটি'?'on':''}" data-floor="মাটি">ফ্লোর: মাটি</button>
+      <div class="hym-grid3">
+        <button class="hym-btn soft ${cfg.floor==='ঢালাই'?'on':''}" data-floor="ঢালাই">ঢালাই</button>
+        <button class="hym-btn soft ${cfg.floor==='মাটি'?'on':''}" data-floor="মাটি">মাটি</button>
+        <button class="hym-btn soft ${cfg.floor==='উভয়'?'on':''}" data-floor="উভয়">উভয়</button>
       </div>
       <label class="hym-lbl">মোবাইল ব্যাংকিং
         <select class="hym-sel" data-cfg="mfs">
@@ -980,3 +1073,5 @@
 
   render();
 })();
+
+

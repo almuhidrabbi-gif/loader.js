@@ -1,10 +1,11 @@
 (() => {
 'use strict';
-if(!/(^|\.)fc\.bhata\.gov\.bd$/i.test(location.hostname)){alert('এই অটোফিল Widget শুধু fc.bhata.gov.bd পোর্টালে চালু হবে।');return;}
 const DOCK_ID='al-muhid-dock';
-if(document.getElementById(DOCK_ID)){document.getElementById(DOCK_ID).style.display='flex';return;}
-const KEY='al_muhid_cfg_v211';
-const DEF={theme:'sunset',bgImg:'',autoSync:false,mobile:'',addr:'',post:'2270',div:'ময়মনসিংহ',dist:'ময়মনসিংহ',upazila:'গৌরীপুর',areaType:'উপজেলা',subLoc:'পৌরসভা',pourashava:'GAURIPUR PAURASHAVA',mar:'বিবাহিত',rel:'ইসলাম',own:'নিজস্ব',bank:'সোনালী ব্যাংক',branch:'গৌরীপুর শাখা',mfs:'কোন হিসাব খোলা নাই',floor:'উভয়',ward:'ওয়ার্ড নং ০৫',maleCount:'১',femaleCount:'১',totalMembers:'২',childUnder18:'০',roomCount:'১',headAge:'৪১-৫৯ বছর',headEdu:'নিরক্ষর',spouseEdu:'স্বামী নেই/ প্রযোজ্য নয়',ocrInput:'',parsedDocs:[],memberConfigs:[],members:{},activeStep:1,manualStep:0};
+if(window.__AL_MUHID_FC_TIMER){clearInterval(window.__AL_MUHID_FC_TIMER);window.__AL_MUHID_FC_TIMER=null;}
+const oldDock=document.getElementById(DOCK_ID);if(oldDock)oldDock.remove();
+const oldStyle=document.getElementById('al-muhid-fc-style');if(oldStyle)oldStyle.remove();
+const KEY='al_muhid_cfg_v230';
+const DEF={theme:'sunset',bgImg:'',autoSync:false,mobile:'',addr:'',post:'',div:'',dist:'',upazila:'',areaType:'',subLoc:'',pourashava:'',mar:'',rel:'',own:'',bank:'',branch:'',mfs:'',floor:'',ward:'',maleCount:'',femaleCount:'',thirdGenderCount:'',totalMembers:'',childUnder18:'',roomCount:'',headAge:'',headEdu:'',spouseEdu:'',socialBenefit:'',abroadMale:'',abroadFemale:'',abroadThirdGender:'',ethnicity:'',residence:'',landOwnership:'',separateKitchen:'',separateRoom:'',roof:'',wall:'',waterSource:'',fuel:'',lpg:'',toilet:'',electricity:'',landSize:'',foreignRemittance:'',workType:'',diesel:'',expFood:'',expMedical:'',expEducation:'',expHousing:'',expClothing:'',expIncome:'',expSavings:'',expDebt:'',expOther:'',ocrInput:'',parsedDocs:[],memberConfigs:[],members:{},activeStep:1,manualStep:0};
 let cfg=(()=>{try{const s=JSON.parse(localStorage.getItem(KEY)||'{}');return{...DEF,...s,parsedDocs:s.parsedDocs||[],memberConfigs:s.memberConfigs||[],members:s.members||{}};}catch{return{...DEF};}})();
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(cfg));}catch{}};
 const bn2en=s=>String(s||'').replace(/[০-৯]/g,c=>'0123456789'['০১২৩৪৫৬৭৮৯'.indexOf(c)]);
@@ -16,7 +17,7 @@ const inDock=el=>!!(el&&el.closest&&el.closest('#'+DOCK_ID));
 const fire=e=>['focus','input','change','blur'].forEach(t=>{try{e.dispatchEvent(new Event(t,{bubbles:true,composed:true}));}catch{}});
 const mark=el=>{if(!el)return;try{const o=el.style.outline;el.style.outline='2px solid #34c759';setTimeout(()=>{el.style.outline=o;},1800);}catch{}};
 const setText=(el,val)=>{
-  if(!el||val===undefined||val===null||val==='')return false;
+  if(!el||el.disabled||el.readOnly||val===undefined||val===null||val==='')return false;
   let v=String(val).trim();
   try{
     if(el.type==='date'){
@@ -87,10 +88,16 @@ const setDrop=async(el,target)=>{
   if(!el||target===undefined||target===null||target==='')return false;
   const t=String(target).trim(),trg=norm(t);
   if(!trg)return false;
-  if(el.tagName==='SELECT'){
-    const o=[...el.options].find(x=>norm(x.textContent)===trg)||[...el.options].find(x=>norm(x.textContent).includes(trg)||trg.includes(norm(x.textContent)));
-    if(o){el.value=o.value;fire(el);mark(el);return true;}
-    return false;
+  if(el.tagName==='SELECT'){const o=[...el.options].find(x=>norm(x.textContent)===trg||norm(x.value)===trg);
+    if(!o)return false;
+    const setter=Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype,'value')?.set;
+    if(setter)setter.call(el,o.value);else el.value=o.value;
+    el.dispatchEvent(new Event('input',{bubbles:true,composed:true}));
+    el.dispatchEvent(new Event('change',{bubbles:true,composed:true}));
+    await wait(40);
+    const ok=el.value===o.value;
+    if(ok)mark(el);
+    return ok;
   }
   if(norm(el.value||'')===trg){mark(el);return true;}
   try{el.scrollIntoView({block:'center'});}catch{}
@@ -115,8 +122,10 @@ const setDrop=async(el,target)=>{
       await wait(120);
       try{el.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',code:'Escape',keyCode:27,bubbles:true}));}catch{}
       try{el.blur();}catch{}
-      mark(el);
-      return true;
+      const selected=norm(el.value||el.getAttribute('aria-valuetext')||el.innerText||'');
+      const ok=selected===trg||selected.includes(trg)||trg.includes(selected)&&selected.length>2;
+      if(ok)mark(el);
+      return ok;
     }
   }
   const r0=el.getBoundingClientRect();
@@ -132,10 +141,12 @@ const setDrop=async(el,target)=>{
     fireClick(near[0]);
     await wait(120);
     try{el.blur();}catch{}
-    mark(el);
-    return true;
+    const selected=norm(el.value||el.getAttribute('aria-valuetext')||'');
+    const ok=selected===trg||selected.includes(trg)||trg.includes(selected)&&selected.length>2;
+    if(ok)mark(el);
+    return ok;
   }
-  setText(el,t);
+  return false;
   await wait(180);
   try{el.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',code:'Enter',keyCode:13,which:13,bubbles:true}));}catch{}
   await wait(100);
@@ -156,7 +167,7 @@ const pickCheck=lbl=>{
   return false;
 };
 const calcAge=dob=>{const m=bn2en(dob).match(/(\d{1,2})[\/\-\.](\d{1,2})[\/\-\.](\d{4})/);if(!m)return null;const [dd,mm,yy]=[+m[1],+m[2],+m[3]];const n=new Date();let a=n.getFullYear()-yy;if(n.getMonth()+1<mm||(n.getMonth()+1===mm&&n.getDate()<dd))a--;return a;};
-const ageBracket=a=>{if(a===null)return'৪১-৫৯ বছর';if(a<=17)return'১৮ বছরের কম';if(a<=24)return'১৮-২৪ বছর';if(a<=40)return'২৫-৪০ বছর';if(a<=59)return'৪১-৫৯ বছর';return'৬০ বছর বা তার বেশি';};
+const ageBracket=a=>{if(a===null)return'';if(a<=17)return'১৮ বছরের কম';if(a<=24)return'১৮-২৪ বছর';if(a<=40)return'২৫-৪০ বছর';if(a<=59)return'৪১-৫৯ বছর';return'৬০ বছর বা তার বেশি';};
   const getLabelText=(el,root=document.body)=>{
   let parts=[];
   if(el.id){try{const l=document.querySelector(`label[for="${CSS.escape(el.id)}"]`);if(l&&!inDock(l))parts.push(l.innerText);}catch{}}
@@ -168,7 +179,7 @@ const ageBracket=a=>{if(a===null)return'৪১-৫৯ বছর';if(a<=17)return
   while(par&&d<4){
     if(par!==root){
       par.querySelectorAll(':scope > label,:scope > .form-label,:scope > legend').forEach(lb=>{if(!inDock(lb)&&lb.innerText&&lb.innerText.trim().length<120&&!lb.querySelector('input,select,textarea'))parts.push(lb.innerText);});
-      add(par.previousElementSibling);
+add(par.previousElementSibling);
     }
     if(par===root)break;
     par=par.parentElement;d++;
@@ -192,34 +203,40 @@ const findField=(regs,root=document.body,selector='input[type="text"],input[type
   return best;
 };
 const parseOcrBlock=raw=>{
-  const txt=String(raw||''),cl=bn2en(txt),out={};
-  const nid=cl.replace(/[\s\-]/g,'').match(/\b\d{10,17}\b/);
-  if(nid)out.nid=nid[0];
-  const d1=cl.match(/\b(\d{1,2})[\/\-\.](\d{1,2})[\/\-\.](\d{2,4})\b/);
-  if(d1){const y=d1[3].length===2?(d1[3]>30?'19'+d1[3]:'20'+d1[3]):d1[3];out.dob=`${d1[1].padStart(2,'0')}/${d1[2].padStart(2,'0')}/${y}`;}
-  const gm=txt.match(/নারী|মহিলা|female|মেয়ে|পুরুষ|male|ছেলে/i);
-  if(gm)out.gender=/নারী|মহিলা|female|মেয়ে/i.test(gm[0])?'নারী':'পুরুষ';
-  const lines=txt.split(/\r?\n/).map(x=>x.trim()).filter(Boolean);
-  for(const l of lines){
-    const val=l.split(/[:：]/).slice(1).join(':').trim();
-    if(!val||/^n\/?a$/i.test(val))continue;
-    if(/পিতা|father/i.test(l)){if(/ইংরেজি|english/i.test(l)||(!/[\u0980-\u09FF]/.test(val)&&/[A-Za-z]/.test(val)))out.faEn=val;else out.faBn=val;}
-    else if(/মাতা|mother/i.test(l)){if(/ইংরেজি|english/i.test(l)||(!/[\u0980-\u09FF]/.test(val)&&/[A-Za-z]/.test(val)))out.moEn=val;else out.moBn=val;}
-    else if(/নাম|name/i.test(l)&&!/পিতা|মাতা|father|mother/i.test(l)){if(/ইংরেজি|english/i.test(l)||(!/[\u0980-\u09FF]/.test(val)&&/[A-Za-z]/.test(val)))out.en=val;else out.bn=val;}
-  }
-  if(!out.bn){const b=lines.find(l=>/[\u0980-\u09FF]{3,}/.test(l)&&!/পিতা|মাতা|নাম|ঠিকানা/i.test(l));if(b)out.bn=b.replace(/^(নাম|name)[:：\s]*/i,'').trim();}
-  if(!out.en){const e=lines.find(l=>/^[A-Za-z\s.]{4,}$/.test(l));if(e)out.en=e.trim();}
-  out.idType=(out.nid&&out.nid.length>=15&&/^[12]\d{3}/.test(out.nid))?'2':'1';
+  const txt=String(raw||'').replace(/\u00a0/g,' '),cl=bn2en(txt),out={};
+  const lines=txt.split(/\r?\n/).map(x=>x.replace(/[•●▪]/g,' ').trim()).filter(Boolean);
+  const clean=v=>String(v||'').replace(/^\s*[-:：|]+\s*/,'').replace(/\s{2,}/g,' ').trim();
+  const valFor=(re)=>{for(const l of lines){if(re.test(l)){const m=l.match(/(?:[:：|]|\s{2,})\s*(.+)$/);if(m&&clean(m[1]))return clean(m[1]);}}return '';};
+  const pick=(patterns)=>{for(const re of patterns){const v=valFor(re);if(v)return v;}return '';};
+  out.bn=pick([/^(?:সম্পূর্ণ\s*)?নাম\s*\(?(?:বাংলা|বাংলায়)\)?\s*[:：|]/i,/^(?:বাংলা\s*)?নাম\s*[:：|]/i,/^name\s*\(?(?:bangla|bengali)\)?\s*[:：|]/i]);
+  out.en=pick([/^(?:সম্পূর্ণ\s*)?নাম\s*\(?(?:ইংরেজি|ইংরেজিতে)\)?\s*[:：|]/i,/^ইংরেজি\s*নাম\s*[:：|]/i,/^(?:full\s*)?name\s*\(?(?:english)\)?\s*[:：|]/i]);
+  out.faBn=pick([/^(?:পিতা|পিতার নাম|father)\s*\(?(?:বাংলা|বাংলায়|bangla)\)?\s*[:：|]/i,/^পিতার নাম\s*[:：|]/i]);
+  out.faEn=pick([/^(?:পিতা|পিতার নাম|father)\s*\(?(?:ইংরেজি|ইংরেজিতে|english)\)?\s*[:：|]/i,/^father(?:'s)?\s*name\s*[:：|]/i]);
+  out.moBn=pick([/^(?:মাতা|মাতার নাম|mother)\s*\(?(?:বাংলা|বাংলায়|bangla)\)?\s*[:：|]/i,/^মাতার নাম\s*[:：|]/i]);
+  out.moEn=pick([/^(?:মাতা|মাতার নাম|mother)\s*\(?(?:ইংরেজি|ইংরেজিতে|english)\)?\s*[:：|]/i,/^mother(?:'s)?\s*name\s*[:：|]/i]);
+  const idLine=lines.find(l=>/এন\s*আই\s*ডি|জাতীয় পরিচিতি|জাতীয় পরিচিতি|nid|জন্ম নিবন্ধন|birth registration|নিবন্ধন নম্বর/i.test(l));
+  const idDigits=(idLine||'').replace(/[০-৯]/g,c=>'0123456789'['০১২৩৪৫৬৭৮৯'.indexOf(c)]).match(/(?:^|\D)(\d{10,17})(?:\D|$)/);
+  if(idDigits)out.nid=idDigits[1];
+  const dm=txt.replace(/[০-৯]/g,c=>'0123456789'['০১২৩৪৫৬৭৮৯'.indexOf(c)]).match(/(?:জন্ম\s*তারিখ|date\s*of\s*birth|dob)\s*[:：|]?\s*(\d{1,2}[\/\-.]\d{1,2}[\/\-.]\d{2,4})/i);
+  if(dm){const a=dm[1].split(/[\/\-.]/).map(Number);let [dd,mm,yy]=a;if(yy<100)yy+=yy>30?1900:2000;if(dd>=1&&dd<=31&&mm>=1&&mm<=12&&yy>=1900&&yy<=new Date().getFullYear())out.dob=`${String(dd).padStart(2,'0')}/${String(mm).padStart(2,'0')}/${yy}`;}
+  const gm=txt.match(/(?:লিঙ্গ|gender)\s*[:：|]?\s*(নারী|মহিলা|female|মেয়ে|পুরুষ|male|ছেলে)/i);
+  if(gm)out.gender=/নারী|মহিলা|female|মেয়ে/i.test(gm[1])?'নারী':'পুরুষ';
+  if(/জন্ম\s*নিবন্ধন|birth\s*registration/i.test(txt))out.idType='2';
+  else if(/জাতীয়\s*পরিচিতি|জাতীয়\s*পরিচিতি|এন\s*আই\s*ডি|\bnid\b/i.test(txt))out.idType='1';
+  else out.idType='';
+  // If OCR is plain, infer only a high-confidence Bengali/English name line after explicit name label.
+  if(!out.bn){const m=txt.match(/(?:সম্পূর্ণ\s*)?নাম\s*\(?(?:বাংলা|বাংলায়)\)?\s*[:：|]\s*([^\r\n]+)/i);if(m)out.bn=clean(m[1]);}
+  if(!out.en){const m=txt.match(/(?:সম্পূর্ণ\s*)?নাম\s*\(?(?:ইংরেজি|ইংরেজিতে)\)?\s*[:：|]\s*([^\r\n]+)/i);if(m)out.en=clean(m[1]);}
   return out;
 };
 const parseAll=raw=>{
   const txt=String(raw||'');
-  const bl=[...txt.matchAll(/\[MEMBER[-_ ]?([1-5])\]([\s\S]*?)\[\/MEMBER[-_ ]?\1\]/gi)];
+  const bl=[...txt.matchAll(/\[MEMBER[-_ ]?(\d+)\]([\s\S]*?)\[\/MEMBER[-_ ]?\1\]/gi)];
   let list=[];
   if(bl.length)list=bl.map(m=>({idx:+m[1],...parseOcrBlock(m[2]),raw:m[2]}));
   else if(txt.trim())list=txt.split(/\n[-=]{3,}\n/).map(x=>x.trim()).filter(Boolean).map((p,i)=>({idx:i+1,...parseOcrBlock(p),raw:p}));
   list.sort((a,b)=>a.idx-b.idx);
-  return list.slice(0,5).map((d,i)=>({...d,idx:i+1}));
+  return list.map((d,i)=>({...d,idx:i+1}));
 };
 const AI_PROMPT=`তুমি বাংলাদেশের NID ও জন্মনিবন্ধন সনদের OCR ডেটা এক্সট্রাক্টর। ছবিতে একাধিক সদস্যের ডকুমেন্ট থাকতে পারে। প্রতিটি সদস্যের জন্য হুবহু নিচের ফরম্যাটে আউটপুট দাও:
 [MEMBER-1]
@@ -231,7 +248,8 @@ const AI_PROMPT=`তুমি বাংলাদেশের NID ও জন্�
 মাতা (ইংরেজি): ...
 লিঙ্গ: নারী/পুরুষ
 জন্ম তারিখ: DD/MM/YYYY
-জাতীয় পরিচিতি নম্বর (এনআইডি) / জন্ম নিবন্ধন: ...
+নম্বরের ধরন: NID / জন্ম নিবন্ধন
+নম্বর: ...
 [/MEMBER-1]
 
 [MEMBER-2]
@@ -241,10 +259,11 @@ const AI_PROMPT=`তুমি বাংলাদেশের NID ও জন্�
 নিয়ম:
 ১. বাংলা ও ইংরেজি নাম কখনো মেশাবে না।
 ২. জন্ম তারিখ DD/MM/YYYY ফরম্যাটে হবে।
-৩. NID বা জন্ম নিবন্ধন নম্বর স্পেস ছাড়া ইংরেজি সংখ্যায় হবে।
-৪. কার্ডে পিতা/মাতার নাম না থাকলে "N/A" লিখবে (সিস্টেম বাবা-মায়ের নাম থেকে অটো কপি করবে)।
+৩. নম্বরের ধরন আলাদা করে NID অথবা জন্ম নিবন্ধন লিখবে; নম্বর স্পেস ছাড়া ইংরেজি সংখ্যায় হবে। ধরন নিশ্চিত না হলে নম্বরের ধরন ফাঁকা রাখবে এবং তা অটোফিল করবে না।
+৭. OCR-এ নেই এমন শিক্ষা, পেশা, আয়, স্বাস্থ্য, ধর্ম, সম্পর্ক, ঠিকানা বা বৈবাহিক অবস্থা বানিয়ে লিখবে না। ৮. একই ডকুমেন্টের বাইরে অন্য সদস্যের তথ্য দিয়ে ফাঁকা ঘর পূরণ করবে না।
+৪. কার্ডে পিতা/মাতার নাম না থাকলে ফাঁকা রাখবে; অন্য সদস্যের তথ্য থেকে কপি করবে না।
 ৫. সন্তানের জন্ম নিবন্ধনে পিতা-মাতার নাম থাকলে তা অবশ্যই উল্লেখ করবে।
-৬. পিতা ও মাতার নাম যদি কার্ডে শুধু বাংলায় থাকে, তবে তার সঠিক ইংরেজি বানান/উচ্চারণ (English transliteration) নিজে অনুবাদ করে "পিতা (ইংরেজি)" ও "মাতা (ইংরেজি)" ঘরে দাও; আবার শুধু ইংরেজি থাকলে বাংলা লিপ্যন্তর করে "পিতা (বাংলা)" ও "মাতা (বাংলা)" ঘরে দাও।`;
+৬. কোনো নামের ভাষান্তর/লিপ্যন্তর নিশ্চিত না হলে ফাঁকা রাখবে; নিজের অনুমান দিয়ে পূরণ করবে না।`;
 const EDU=['নিরক্ষর/কোনো শিক্ষা প্রতিষ্ঠানে যায়নি','১ম-৫ম','৬ষ্ঠ–৭ম','৮ম–৯ম','এসএসসি/দাখিল/সমমান','এইচএসসি/আলিম/এ-লেভেল','স্নাতক/সমমান','স্নাতকোত্তর/সমমান'];
 const OCC=['গৃহিণী','বেকার','ছাত্র/ছাত্রী','দিনমজুর','কৃষি শ্রমিক','অকৃষি খাতে শ্রম','ব্যবসায়ী','চাকরি','প্রবাসী','প্রযোজ্য নয়','অন্যান্য'];
 const HEALTH=['কর্মক্ষম','আংশিক কর্মক্ষম','সম্পূর্ণ অক্ষম'];
@@ -253,20 +272,12 @@ const RELIG=['ইসলাম','হিন্দু','বৌদ্ধ','খ্র
 const LIT=['কোনোটিই পারেন না','পড়তে পারেন','পড়তে ও লিখতে পারেন'];
 const litFromEdu=e=>!e||/নিরক্ষর|কোনো শিক্ষা/.test(e)?'কোনোটিই পারেন না':'পড়তে ও লিখতে পারেন';
 const edu7=e=>{if(!e||/নিরক্ষর/.test(e))return'নিরক্ষর';if(/১ম-৫ম/.test(e))return'প্রাথমিক';if(/৬ষ্ঠ|৭ম|৮ম|৯ম/.test(e))return'নিম্ন মাধ্যমিক';if(/এসএসসি|দাখিল/.test(e))return'মাধ্যমিক';if(/এইচএসসি|আলিম/.test(e))return'উচ্চ মাধ্যমিক';if(/স্নাতক/.test(e))return'স্নাতক';return e;};
-const spouseStatus=(age,edu)=>{
-  const un=!edu||/নিরক্ষর|কোনো শিক্ষা|প্রাথমিক|১ম-৫ম/.test(edu);
-  const occ=un?'দিনমজুর':'ব্যবসায়ী';
-  if(age===null)return{health:'কর্মক্ষম',income:'105000',occ};
-  if(age<=50){const inc=Math.max(105000,140000-age*700);return{health:'কর্মক্ষম',income:String(Math.round(inc/1000)*1000),occ};}
-  if(age<=60){const inc=100000-(age-50)*3500;return{health:'কর্মক্ষম',income:String(Math.max(61000,Math.round(inc/1000)*1000)),occ};}
-  const inc=Math.max(24000,58000-(age-60)*2000);
-  return{health:'আংশিক কর্মক্ষম',income:String(Math.round(inc/1000)*1000),occ:'প্রযোজ্য নয়'};
-};
-const rebuild=()=>{
+const spouseStatus=()=>({health:'',income:'',occ:''});
+  const rebuild=()=>{
   const docs=cfg.parsedDocs||[],cfgs=cfg.memberConfigs||[];
   if(!cfgs.length)return;
   const members={1:{},2:{},3:{},4:{},5:{}};
-  const appRel=cfgs[0]?.religion||cfg.rel||'ইসলাম';
+  const appRel=cfgs[0]?.religion||cfg.rel||'';
   let hasSpouse=false;
   cfgs.forEach((c,i)=>{
     const idx=i+1,doc=docs[c.nameIdx]||docs[i]||{},age=calcAge(doc.dob);
@@ -274,47 +285,24 @@ const rebuild=()=>{
     const isSpouse=/স্বামী|স্ত্রী/.test(rel),isChild=/পুত্র|কন্যা|ছেলে|মেয়ে|সন্তান/.test(rel);
     if(isSpouse)hasSpouse=true;
     let gender=c.gender||doc.gender||'';
-    if(!gender){if(/স্বামী|পুত্র|পিতা|ভাই|নাতি/.test(rel))gender='পুরুষ';else if(/স্ত্রী|কন্যা|মাতা|বোন|নাতনি/.test(rel))gender='নারী';else gender=idx===1?'নারী':'পুরুষ';}
-    const edu=c.edu||EDU[0],lit=c.lit||litFromEdu(edu);
-    let occ=c.occ||(idx===1?'গৃহিণী':'বেকার'),health=c.health||'কর্মক্ষম';
+    const edu=c.edu||'',lit=c.lit||'';
+    let occ=c.occ||'',health=c.health||'';
     let income=c.income!==undefined&&c.income!==''?String(c.income):'';
-    if(idx===1){
-      if(age!==null&&age<60){if(!c.occ)occ='গৃহিণী';if(!c.health)health='কর্মক্ষম';if(income==='')income='0';}
-      else if(age!==null&&age>=60){if(!c.health)health='আংশিক কর্মক্ষম';if(income==='')income='0';}
-    }else if(isSpouse){const st=spouseStatus(age,edu);if(!c.health)health=st.health;if(income==='')income=st.income;if(!c.occ)occ=st.occ;}
-    else if(isChild){if(income==='')income='0';if(age!==null&&age<5){occ='প্রযোজ্য নয়';health='সম্পূর্ণ অক্ষম';}else if(!c.health)health='কর্মক্ষম';}
-    else{if(income==='')income='0';if(age!==null&&age<5){occ='প্রযোজ্য নয়';health='সম্পূর্ণ অক্ষম';}}
-    if(age!==null&&age<5){occ='প্রযোজ্য নয়';health='সম্পূর্ণ অক্ষম';income='0';}
-    if(c.health)health=c.health;
-    const stu=(/ছাত্র|ছাত্রী|শিক্ষার্থী/.test(occ)&&(age===null||age<=34))?'হ্যাঁ':'না';
-    let marital='বিবাহিত';
-    if(idx===1)marital=hasSpouse?'বিবাহিত':'বিধবা';
-    else if(isSpouse)marital='বিবাহিত';
-    else if(isChild)marital='অবিবাহিত';
-    else if(age!==null&&age<18)marital='অবিবাহিত';
-    members[idx]={bn:doc.bn||'',en:doc.en||'',nid:doc.nid||'',dob:doc.dob||'',faBn:doc.faBn||'',faEn:doc.faEn||'',moBn:doc.moBn||'',moEn:doc.moEn||'',gender,age,idType:doc.idType||'1',rel:rel||(idx===1?'নিজ':''),religion:appRel,marital,edu,lit,occ,stu,health,income:String(income)};
+    const stu=c.stu||'';
+    /* Marital status, income, occupation, health and literacy must come from the user/card, not guesses. */
+    const marital=c.marital||'';
+    members[idx]={bn:doc.bn||'',en:doc.en||'',nid:doc.nid||'',dob:doc.dob||'',faBn:doc.faBn||'',faEn:doc.faEn||'',moBn:doc.moBn||'',moEn:doc.moEn||'',gender,age,idType:doc.idType||'',rel:rel||(idx===1?'নিজ':''),religion:c.religion||'',marital,edu,lit,occ,stu,health,income:String(income)};
   });
-  const app=members[1],sp=Object.values(members).find(m=>/স্বামী|স্ত্রী/.test(m.rel||''));
-  [2,3,4,5].forEach(i=>{
-    const m=members[i];if(!m||!m.bn)return;
-    if(/পুত্র|কন্যা|ছেলে|মেয়ে|সন্তান/.test(m.rel)){
-      if(!m.faBn)m.faBn=sp?.bn||app?.faBn||'';
-      if(!m.faEn)m.faEn=sp?.en||app?.faEn||'';
-      if(!m.moBn)m.moBn=(app?.gender==='নারী'?app.bn:sp?.bn)||app?.moBn||'';
-      if(!m.moEn)m.moEn=(app?.gender==='নারী'?app.en:sp?.en)||app?.moEn||'';
-    }
-  });
-  Object.values(members).forEach(m=>{if(m.age!==null&&m.age<5){m.lit='কোনোটিই পারেন না';m.edu=EDU[0];m.occ='প্রযোজ্য নয়';m.health='সম্পূর্ণ অক্ষম';m.stu='না';m.income='0';}});
   cfg.members=members;cfg.rel=appRel;cfg.mar=members[1]?.marital||cfg.mar;
   const vm=Object.values(members).filter(m=>m&&m.bn);
-  cfg.maleCount=en2bn(Math.max(1,vm.filter(m=>m.gender==='পুরুষ').length));
-  cfg.femaleCount=en2bn(Math.max(1,vm.filter(m=>m.gender==='নারী').length));
-  cfg.totalMembers=en2bn(vm.length||1);
+  cfg.maleCount=en2bn(vm.filter(m=>m.gender==='পুরুষ').length);
+  cfg.femaleCount=en2bn(vm.filter(m=>m.gender==='নারী').length);
+  cfg.totalMembers=en2bn(vm.length);
   cfg.childUnder18=en2bn(vm.filter(m=>m.age!==null&&m.age<18).length);
-  cfg.headAge=ageBracket(app?.age);
-  cfg.headEdu=edu7(cfgs[0]?.edu||EDU[0]);
+  cfg.headAge=cfgs[0]?.headAge||'';
+  cfg.headEdu=cfgs[0]?.edu?edu7(cfgs[0].edu):'';
   const scfg=cfgs.find(c=>/স্বামী|স্ত্রী/.test(c.relation||''));
-  cfg.spouseEdu=hasSpouse&&scfg?edu7(scfg.edu):'স্বামী নেই/ প্রযোজ্য নয়';
+  cfg.spouseEdu=hasSpouse&&scfg?.edu?edu7(scfg.edu):'';
   save();
 };
 const findHead=keys=>{
@@ -340,7 +328,7 @@ const fillStep1=async()=>{
   await wait(120);
   const sec=findHead(['যাচাইকরণ'])?.closest('div,section')||document.body;
   const rads=[...sec.querySelectorAll('input[type="radio"]')].filter(el=>isVis(el)&&!inDock(el));
-  const nr=rads.find(r=>r.value==='1')||rads[0];
+  const nr=m.idType?rads.find(r=>r.value===String(m.idType)):null;
   if(nr&&!nr.checked){nr.click();fire(nr);}
   const elBn=findField([/সম্পূর্ণ নাম.*বাংলা|বাংলা.*নাম|নাম.*বাংলায়/],sec)||findField([/বাংলা নাম|নাম বাংলায়/],document);
   const elEn=findField([/সম্পূর্ণ নাম.*ইংরেজি|ইংরেজি.*নাম|নাম.*ইংরেজিতে/],sec)||findField([/ইংরেজি নাম|নাম ইংরেজিতে/],document);
@@ -349,9 +337,9 @@ const fillStep1=async()=>{
   const elGen=findField([/লিঙ্গ/],sec)||findField([/লিঙ্গ/],document);
   if(elBn&&m.bn)setText(elBn,m.bn);
   if(elEn&&m.en)setText(elEn,m.en);
-  if(elNid&&m.nid)setText(elNid,m.nid);
+  if(elNid&&m.nid&&m.idType)setText(elNid,m.nid);
   if(elDob&&m.dob)setText(elDob,m.dob);
-  if(elGen)await setDrop(elGen,m.gender||'নারী');
+  if(elGen&&m.gender)await setDrop(elGen,m.gender);
 };
 const fillStep2=async()=>{
   const m=cfg.members[1]||{};
@@ -373,15 +361,14 @@ const fillStep2=async()=>{
   await wait(100);
   if(elMar)await setDrop(elMar,m.marital||cfg.mar);
   await wait(120);
-  if(elRel)await setDrop(elRel,m.religion||cfg.rel);
-  if(elNat&&!elNat.value.trim())setText(elNat,'বাংলাদেশী');
+if(elRel)await setDrop(elRel,m.religion||cfg.rel);
+  
   if(elAge&&m.age&&!elAge.value.trim())setText(elAge,String(m.age));
 };
 const fillStep4=async()=>{
-  let cb=[...document.querySelectorAll('input[type="checkbox"]')].find(c=>isVis(c)&&!inDock(c)&&/একই|স্থায়ী/.test((c.closest('label,div')?.innerText||'')+(c.previousElementSibling?.innerText||'')));
-  if(cb&&!cb.checked){cb.click();fire(cb);await wait(180);}
+  // Same-as-permanent checkbox is intentionally left for manual confirmation.
   const sec=findHead(['যোগাযোগের তথ্য'])?.closest('div,section')||document.body;
-  const pairs=[[/বিভাগ/,cfg.div],[/জেলা/,cfg.dist],[/এলাকার ধরন/,cfg.areaType],[/উপজেলা/,cfg.upazila],[/সাব লোকেশন/,cfg.subLoc],[/পৌরসভা/,cfg.pourashava],[/ওয়ার্ড|ওয়ার্ড/,cfg.ward],[/পোস্ট কোড/,cfg.post||'2270'],[/গ্রাম|বাড়ি|ঠিকানা/,cfg.addr]];
+  const pairs=[[/বিভাগ/,cfg.div],[/জেলা/,cfg.dist],[/এলাকার ধরন/,cfg.areaType],[/উপজেলা/,cfg.upazila],[/সাব লোকেশন/,cfg.subLoc],[/পৌরসভা/,cfg.pourashava],[/ওয়ার্ড|ওয়ার্ড/,cfg.ward],[/পোস্ট কোড/,cfg.post],[/গ্রাম|বাড়ি|ঠিকানা/,cfg.addr]];
   for(const [re,val] of pairs){
     if(!val)continue;
     const el=findField([re],sec);
@@ -394,40 +381,37 @@ const fillStep4=async()=>{
 };
   const fillStep5=async()=>{
   const sec=findHead(['ফ্যামিলি কার্ড অনুযায়ী বিস্তারিত'])?.closest('div,section')||document.body;
-  const items=[[/পুরুষ সদস্য/,cfg.maleCount||'১'],[/নারী সদস্য/,cfg.femaleCount||'১'],[/হিজড়া/,'০'],[/সমাজসেবা|প্রশিক্ষণ|আর্থিক সুবিধা/,'না'],[/মোবাইল ব্যাংকিং|হিসাব নম্বর/,cfg.mfs||'কোন হিসাব খোলা নাই'],[/বিদেশে.*পুরুষ/,'০'],[/বিদেশে.*মহিলা|বিদেশে.*নারী/,'০'],[/বিদেশে.*হিজড়া/,'০']];
+  const items=[[/পুরুষ সদস্য/,cfg.maleCount],[/নারী সদস্য/,cfg.femaleCount],[/হিজড়া/,cfg.thirdGenderCount],[/সমাজসেবা|প্রশিক্ষণ|আর্থিক সুবিধা/,cfg.socialBenefit],[/মোবাইল ব্যাংকিং|হিসাব নম্বর/,cfg.mfs],[/বিদেশে.*পুরুষ/,cfg.abroadMale],[/বিদেশে.*মহিলা|বিদেশে.*নারী/,cfg.abroadFemale],[/বিদেশে.*হিজড়া/,cfg.abroadThirdGender]];
   for(const [re,val] of items){
     const el=findField([re],sec);
-    if(el){await setDrop(el,val);await wait(160);}
+    if(el){const ok=await setDrop(el,val);if(ok)await wait(160);}
   }
 };
 const fillStep6=async()=>{
   const sec=findHead(['ব্যাংক/এমএফএস','ব্যাংক শাখার নাম'])?.closest('div,section')||document.body;
   const elOwn=findField([/মালিকানা/],sec),elBank=findField([/ব্যাংকের নাম/],sec),elBr=findField([/শাখা/],sec);
-  if(elOwn){await setDrop(elOwn,cfg.own||'নিজস্ব');await wait(120);}
-  if(elBank&&!elBank.value.trim()){await setDrop(elBank,cfg.bank||'সোনালী ব্যাংক');await wait(120);}
-  if(elBr){await setDrop(elBr,cfg.branch||'গৌরীপুর শাখা');await wait(120);}
+  if(elOwn&&cfg.own){await setDrop(elOwn,cfg.own);await wait(120);}
+  if(elBank&&cfg.bank){await setDrop(elBank,cfg.bank);await wait(120);}
+  if(elBr&&cfg.branch){await setDrop(elBr,cfg.branch);await wait(120);}
 };
 const fillStep7=async()=>{
   const sec=findHead(['যোগ্যতার অন্যান্য তথ্য'])?.closest('div,section')||document.body;
-  const items=[[/নৃগোষ্ঠী/,'না'],[/বাসস্থান|অবস্থান/,'জেলা পৌরসভা/উপজেলার পৌরসভা/যে কোন পৌরসভায়'],[/ভূমির.*মালিকানা|বসতবাড়ির/,'নিজস্ব'],[/খানার সদস্য সংখ্যা/,cfg.totalMembers||'২'],[/খানার শিশু|শিশু সদস্য/,cfg.childUnder18||'০'],[/প্রধানের বয়স/,cfg.headAge||'৪১-৫৯ বছর'],[/খানা প্রধানের শিক্ষা/,cfg.headEdu||'নিরক্ষর'],[/স্বামীর শিক্ষা/,cfg.spouseEdu||'স্বামী নেই/ প্রযোজ্য নয়'],[/পৃথক রান্নাঘর/,'না'],[/পৃথক খাবার|পৃথক কক্ষ/,'না'],[/ছাদ/,'টিন/কাঠ'],[/দেয়াল/,'টিন/কাঠের'],[/পানির উৎস/,'টিউবওয়েল'],[/জ্বালানি/,'খড়/পাতা/তুষ/ভুষি'],[/এলপিজি/,'০ কেজি'],[/পায়খানা|টয়লেট/,'স্যানিটারি/ উন্নত ল্যাট্রিন'],[/বিদ্যুৎ/,'জাতীয় গ্রিড'],[/জমির পরিমাণ/,'০.৫০ একর বা তার কম'],[/বিদেশ থেকে অর্থ/,'না'],[/শ্রম/,'অকৃষি খাতে শ্রম'],[/ডিজেল/,'০ কেজি'],[/রুমের সংখ্যা|রুম/,en2bn(cfg.roomCount||'১')]];
+  const items=[[/নৃগোষ্ঠী/,cfg.ethnicity],[/বাসস্থান|অবস্থান/,cfg.residence],[/ভূমির.*মালিকানা|বসতবাড়ির/,cfg.landOwnership],[/খানার সদস্য সংখ্যা/,cfg.totalMembers],[/খানার শিশু|শিশু সদস্য/,cfg.childUnder18],[/প্রধানের বয়স/,cfg.headAge],[/খানা প্রধানের শিক্ষা/,cfg.headEdu],[/স্বামীর শিক্ষা/,cfg.spouseEdu],[/পৃথক রান্নাঘর/,cfg.separateKitchen],[/পৃথক খাবার|পৃথক কক্ষ/,cfg.separateRoom],[/ছাদ/,cfg.roof],[/দেয়াল/,cfg.wall],[/পানির উৎস/,cfg.waterSource],[/জ্বালানি/,cfg.fuel],[/এলপিজি/,cfg.lpg],[/পায়খানা|টয়লেট/,cfg.toilet],[/বিদ্যুৎ/,cfg.electricity],[/জমির পরিমাণ/,cfg.landSize],[/বিদেশ থেকে অর্থ/,cfg.foreignRemittance],[/শ্রম/,cfg.workType],[/ডিজেল/,cfg.diesel],[/রুমের সংখ্যা|রুম/,cfg.roomCount]];
   for(const [re,val] of items){
     const el=findField([re],sec);
     if(el){await setDrop(el,val);await wait(120);}
   }
-  if(cfg.floor==='ঢালাই'||cfg.floor==='উভয়')pickCheck('ঢালাই');
-  if(cfg.floor==='মাটি'||cfg.floor==='উভয়')pickCheck('মাটি');
-  ['মোবাইল ফোন','খাট','বৈদ্যুতিক পাখা','টিউবওয়েল'].forEach(k=>pickCheck(k));
+  if(cfg.floor)pickCheck(cfg.floor);
 };
 const fillStep9=async()=>{
-  const has=Object.values(cfg.members||{}).some(m=>m&&(m.stu==='হ্যাঁ'||/ছাত্র|ছাত্রী|শিক্ষার্থী/.test(m.occ||'')));
-  const map=has?[[/খাদ্য/,'1000'],[/চিকিৎসা/,'200'],[/সন্তানের শিক্ষা|শিক্ষা/,'200'],[/বাসস্থান/,'300'],[/পোশাক/,'500'],[/আয়বর্ধক/,'0'],[/সঞ্চয়/,'200'],[/ঋণ/,'100'],[/অন্যান্য/,'0']]:[[/খাদ্য/,'1200'],[/চিকিৎসা/,'200'],[/সন্তানের শিক্ষা|শিক্ষা/,'0'],[/বাসস্থান/,'300'],[/পোশাক/,'500'],[/আয়বর্ধক/,'0'],[/সঞ্চয়/,'200'],[/ঋণ/,'100'],[/অন্যান্য/,'0']];
+  const map=[[/খাদ্য/,cfg.expFood],[/চিকিৎসা/,cfg.expMedical],[/সন্তানের শিক্ষা|শিক্ষা/,cfg.expEducation],[/বাসস্থান/,cfg.expHousing],[/পোশাক/,cfg.expClothing],[/আয়বর্ধক/,cfg.expIncome],[/সঞ্চয়/,cfg.expSavings],[/ঋণ/,cfg.expDebt],[/অন্যান্য/,cfg.expOther]];
   const sec=findHead(['অর্থ ব্যবহার'])?.closest('div,section')||document.body;
   for(const [re,val] of map){
     const el=findField([re],sec,'input[type="number"],input[type="text"]');
     if(el){setText(el,val);await wait(70);}
   }
 };
-const getMemberCards=()=>{
+  const getMemberCards=()=>{
   const all=[...document.querySelectorAll('div,span,h1,h2,h3,h4,h5,h6,p,strong')].filter(el=>{
     if(!isVis(el)||inDock(el))return false;
     const t=(el.innerText||'').trim();
@@ -449,14 +433,14 @@ const getMemberCards=()=>{
   return cards;
 };
 const fillMemberCard=async(card,idx)=>{
-  const root=card.el,d=cfg.members[idx]||{};
+  const root=card.el,d=cfg.members[idx]||{};let filled=0;
   const tFields=[[/সম্পূর্ণ নাম.*বাংলায়|নাম.*বাংলা/,d.bn],[/সম্পূর্ণ নাম.*ইংরেজিতে|নাম.*ইংরেজি/,d.en],[/খানাপ্রধানের সাথে সম্পর্ক|সম্পর্ক/,d.rel],[/পিতার নাম/,d.faBn],[/মাতার নাম/,d.moBn],[/লিঙ্গ/,d.gender],[/বৈবাহিক/,d.marital],[/ধর্ম/,d.religion],[/জন্ম তারিখ/,d.dob],[/পরিচিতি নম্বর|জন্ম নিবন্ধন/,d.nid],[/পড়তে লিখতে/,d.lit],[/শিক্ষাগত যোগ্যতা/,d.edu],[/জীবিকা|পেশা/,d.occ],[/স্বাস্থ্য/,d.health],[/বার্ষিক আয়|আয়/,d.income]];
   for(const [re,val] of tFields){
     if(val===undefined||val===null||val==='')continue;
     const el=findField([re],root);
     if(!el)continue;
-    if(/জন্ম তারিখ|পরিচিতি|নিবন্ধন|আয়|পিতার নাম|মাতার নাম|নাম.*বাংলা|নাম.*ইংরেজি/.test(re.source))setText(el,val);
-    else await setDrop(el,val);
+    if(/জন্ম তারিখ|পরিচিতি|নিবন্ধন|আয়|পিতার নাম|মাতার নাম|নাম.*বাংলা|নাম.*ইংরেজি/.test(re.source)){if(setText(el,val))filled++;}
+    else if(await setDrop(el,val))filled++;
     await wait(80);
   }
   const rads=[...root.querySelectorAll('input[type="radio"]')].filter(el=>isVis(el)&&!inDock(el));
@@ -465,15 +449,15 @@ const fillMemberCard=async(card,idx)=>{
   const pick=(grp,val,txt)=>{
     let t=grp.find(r=>r.value===val);
     if(!t&&txt)t=grp.find(r=>norm((r.closest('label')?.innerText)||r.parentElement?.innerText||'').includes(norm(txt)));
-    if(t&&!t.checked){t.click();fire(t);mark(t);}
+    if(t&&!t.checked){t.click();fire(t);mark(t);return true;}return !!t?.checked;
   };
   if(groups.length){
-    const g0=rads.filter(r=>r.name===groups[0]);
-    pick(g0,d.idType||'1',d.idType==='2'?'জন্মনিবন্ধন':'জাতীয় পরিচিতি');
-    if(groups[1]){const g1=rads.filter(r=>r.name===groups[1]);if(d.stu==='হ্যাঁ')pick(g1,'1','হ্যাঁ');else pick(g1,'0','না');}
-    for(let gi=2;gi<groups.length;gi++){pick(rads.filter(r=>r.name===groups[gi]),'0','না');await wait(40);}
+const g0=rads.filter(r=>r.name===groups[0]);
+    if(d.idType&&pick(g0,d.idType,d.idType==='2'?'জন্মনিবন্ধন':'জাতীয় পরিচিতি'))filled++;
+    if(groups[1]){const g1=rads.filter(r=>r.name===groups[1]);if(d.stu==='হ্যাঁ'){if(pick(g1,'1','হ্যাঁ'))filled++;}else if(d.stu==='না'){if(pick(g1,'0','না'))filled++;}}
+    /* Other radio groups are left untouched unless the user explicitly configures them. */
   }
-  return true;
+  return {filled};
 };
 const fillAllMembers=async()=>{
   if(cfg.memberConfigs&&cfg.memberConfigs.length&&cfg.parsedDocs&&cfg.parsedDocs.length)rebuild();
@@ -481,7 +465,7 @@ const fillAllMembers=async()=>{
   let count=0;
   for(const c of cards){
     if(!cfg.members[c.idx]?.bn&&!cfg.members[c.idx]?.en&&c.idx>1)continue;
-    if(await fillMemberCard(c,c.idx))count++;
+    const result=await fillMemberCard(c,c.idx);if(result&&result.filled>0)count+=result.filled;
     await wait(160);
   }
   return count;
@@ -498,7 +482,7 @@ const fillByNum=async n=>{
 };
 const fillCurrent=async()=>await fillByNum(detectStep());
   const THEMES={sunset:'linear-gradient(135deg,rgba(255,94,58,.86),rgba(255,153,102,.68),rgba(138,43,226,.76))',violet:'linear-gradient(135deg,rgba(88,86,214,.88),rgba(155,89,182,.72),rgba(52,152,219,.78))',carbon:'linear-gradient(135deg,rgba(16,20,30,.94),rgba(30,36,52,.9))',frost:'linear-gradient(135deg,rgba(245,247,250,.92),rgba(220,230,245,.88))'};
-const st=document.createElement('style');
+const st=document.createElement('style');st.id='al-muhid-fc-style';
 st.textContent=`#${DOCK_ID}{position:fixed;right:14px;bottom:14px;width:450px;height:660px;max-width:95vw;min-width:300px;min-height:48px;z-index:999999;border-radius:28px;display:flex;flex-direction:column;overflow:hidden;font:13px/1.45 -apple-system,BlinkMacSystemFont,"SF Pro Text","Noto Sans Bengali",system-ui,sans-serif;box-shadow:0 22px 55px rgba(0,0,0,.45),inset 0 1px 0 rgba(255,255,255,.45);backdrop-filter:blur(22px) saturate(180%);-webkit-backdrop-filter:blur(22px) saturate(180%);border:1.5px solid rgba(255,255,255,.35);color:#fff}
 #${DOCK_ID} .hym-bglayer{position:absolute;inset:-20px;background-size:cover;background-position:center;filter:blur(14px) brightness(.8);z-index:0;pointer-events:none}
 #${DOCK_ID} .hym-bgmesh{position:absolute;inset:0;z-index:0;pointer-events:none}
@@ -529,12 +513,11 @@ st.textContent=`#${DOCK_ID}{position:fixed;right:14px;bottom:14px;width:450px;he
 .hym-chip{padding:6px 2px;border-radius:10px;border:1px solid rgba(255,255,255,.3);background:rgba(255,255,255,.16);font-weight:800;font-size:11.5px;cursor:pointer;text-align:center;color:inherit}
 .hym-chip.on{background:#007aff;color:#fff;border-color:#007aff}
 .hym-lbl{font-size:11px;font-weight:700;opacity:.92;display:block;margin-bottom:2px}
-.hym-ft{display:flex;justify-content:space-between;padding:6px 12px;background:rgba(255,255,255,.12);border-top:1px solid rgba(255,255,255,.18);font-size:10.5px;font-weight:600}
-@media(max-width:600px){#${DOCK_ID}{width:min(285px,86vw);height:min(570px,76vh);min-width:0;right:7px;bottom:8px;border-radius:18px}#${DOCK_ID} .hym-hd{padding:6px 7px}#${DOCK_ID} .hym-hd-l{font-size:11px}#${DOCK_ID} .hym-avatar{width:22px;height:22px}#${DOCK_ID} .hym-hd-r{gap:2px}#${DOCK_ID} .hym-ic{width:21px;height:21px;font-size:10px}#${DOCK_ID} .hym-tabs{gap:4px;padding:5px 7px}#${DOCK_ID} .hym-tab{font-size:10px;padding:6px 3px}#${DOCK_ID} .hym-body{padding:7px;gap:6px}#${DOCK_ID} .hym-card{padding:8px;border-radius:12px}#${DOCK_ID} .hym-btn{font-size:10px;padding:7px 8px}#${DOCK_ID} .hym-inp,#${DOCK_ID} .hym-ta,#${DOCK_ID} .hym-sel{font-size:10px;padding:6px 7px}}` ;
+.hym-ft{display:flex;justify-content:space-between;padding:6px 12px;background:rgba(255,255,255,.12);border-top:1px solid rgba(255,255,255,.18);font-size:10.5px;font-weight:600}`;
 document.head.appendChild(st);
 const dock=document.createElement('div');
 dock.id=DOCK_ID;
-dock.innerHTML=`<div class="hym-bglayer" id="hym-bglayer"></div><div class="hym-bgmesh" id="hym-bgmesh"></div><div class="hym-content"><div class="hym-hd" id="hym-hd"><div class="hym-hd-l"><div class="hym-avatar" id="hym-avatar"></div><span id="hym-title">AL MUHID</span></div><div class="hym-hd-r"><span class="hym-timer" id="hym-timer">⏱ 00:00</span><button class="hym-ic" id="hym-dec">−</button><button class="hym-ic" id="hym-inc">+</button><button class="hym-ic" id="hym-move">✥</button><button class="hym-ic" id="hym-th">🎨</button><button class="hym-ic" id="hym-clear-all">🧹</button><button class="hym-ic" id="hym-min">⌄</button><button class="hym-ic" id="hym-close-app" style="background:rgba(255,59,48,.55)">✕</button></div></div><div class="hym-tabs"><button class="hym-tab" id="tab-gen">থিম ও সেটিংস</button><button class="hym-tab on" id="tab-auto">অটো-ফিল বোর্ড</button></div><div class="hym-body" id="hym-body"></div><div class="hym-ft"><span id="hym-status">প্রস্তুত</span><span>AL MUHID · v21.1</span></div></div>`;
+dock.innerHTML=`<div class="hym-bglayer" id="hym-bglayer"></div><div class="hym-bgmesh" id="hym-bgmesh"></div><div class="hym-content"><div class="hym-hd" id="hym-hd"><div class="hym-hd-l"><div class="hym-avatar" id="hym-avatar"></div><span id="hym-title">AL MUHID</span></div><div class="hym-hd-r"><span class="hym-timer" id="hym-timer">⏱ 00:00</span><button class="hym-ic" id="hym-dec">−</button><button class="hym-ic" id="hym-inc">+</button><button class="hym-ic" id="hym-move">✥</button><button class="hym-ic" id="hym-th">🎨</button><button class="hym-ic" id="hym-clear-all">🧹</button><button class="hym-ic" id="hym-min">⌄</button><button class="hym-ic" id="hym-close-app" style="background:rgba(255,59,48,.55)">✕</button></div></div><div class="hym-tabs"><button class="hym-tab" id="tab-gen">থিম ও সেটিংস</button><button class="hym-tab on" id="tab-auto">অটো-ফিল বোর্ড</button></div><div class="hym-body" id="hym-body"></div><div class="hym-ft"><span id="hym-status">প্রস্তুত</span><span>AL MUHID FINAL v2.3 · v21.1</span></div></div>`;
 document.body.appendChild(dock);
 const body=dock.querySelector('#hym-body'),title=dock.querySelector('#hym-title'),status=dock.querySelector('#hym-status'),timerEl=dock.querySelector('#hym-timer');
 const applyTheme=()=>{const th=THEMES[cfg.theme]||THEMES.sunset;dock.querySelector('#hym-bgmesh').style.background=cfg.bgImg?'rgba(15,20,35,.35)':th;const b=dock.querySelector('#hym-bglayer'),a=dock.querySelector('#hym-avatar');if(cfg.bgImg){b.style.backgroundImage=`url(${cfg.bgImg})`;b.style.display='block';a.style.backgroundImage=`url(${cfg.bgImg})`;}else{b.style.display='none';a.style.backgroundImage='none';}dock.style.color=cfg.theme==='frost'&&!cfg.bgImg?'#1c1c1e':'#fff';};
@@ -546,10 +529,10 @@ const stepBar=()=>'<div class="hym-grid9">'+[1,2,3,4,5,6,7,8,9].map(i=>`<button 
 const optsHtml=(arr,sel)=>arr.map(o=>`<option ${sel===o?'selected':''}>${o}</option>`).join('');
 const nameOpts=sel=>(cfg.parsedDocs||[]).map((d,i)=>`<option value="${i}" ${sel===i?'selected':''}>${d.bn||d.en||('সদস্য '+(i+1))}</option>`).join('');
 const memberCard=i=>{
-  const c=cfg.memberConfigs[i]||{nameIdx:i,relation:i===0?'নিজ':(i===1?'স্বামী':'পুত্র'),gender:'',edu:EDU[0],occ:i===0?'গৃহিণী':'বেকার',religion:cfg.rel||'ইসলাম',lit:LIT[0],health:'কর্মক্ষম',income:i===0?'0':''};
+  const c=cfg.memberConfigs[i]||{nameIdx:i,relation:i===0?'নিজ':'',gender:'',edu:'',occ:'',religion:'',lit:'',health:'',income:'',marital:''};
   const relList=REL.filter(x=>x!=='নিজ');
-  if(i===0)return `<div class="hym-card"><b>সদস্য ১ (আবেদনকারী)</b><label class="hym-lbl">নাম<select class="hym-sel" data-mc="0:nameIdx">${nameOpts(c.nameIdx)}</select></label><div class="hym-grid2"><label class="hym-lbl">শিক্ষা<select class="hym-sel" data-mc="0:edu">${optsHtml(EDU,c.edu)}</select></label><label class="hym-lbl">পেশা<select class="hym-sel" data-mc="0:occ">${optsHtml(OCC,c.occ)}</select></label></div><div class="hym-grid2"><label class="hym-lbl">লিঙ্গ<select class="hym-sel" data-mc="0:gender">${optsHtml(['নারী','পুরুষ'],c.gender||'নারী')}</select></label><label class="hym-lbl">ধর্ম<select class="hym-sel" data-mc="0:religion">${optsHtml(RELIG,c.religion)}</select></label></div><div class="hym-grid2"><label class="hym-lbl">স্বাস্থ্য<select class="hym-sel" data-mc="0:health">${optsHtml(HEALTH,c.health||'কর্মক্ষম')}</select></label><label class="hym-lbl">আয়<input class="hym-inp" data-mc="0:income" value="${c.income??'0'}"></label></div><div class="hym-grid2"><label class="hym-lbl">পড়তে/লিখতে<select class="hym-sel" data-mc="0:lit">${optsHtml(LIT,c.lit)}</select></label></div></div>`;
-  return `<div class="hym-card"><b>সদস্য ${en2bn(i+1)}</b><label class="hym-lbl">নাম<select class="hym-sel" data-mc="${i}:nameIdx">${nameOpts(c.nameIdx)}</select></label><div class="hym-grid2"><label class="hym-lbl">সম্পর্ক<select class="hym-sel" data-mc="${i}:relation">${optsHtml(relList,c.relation||(i===1?'স্বামী':'পুত্র'))}</select></label><label class="hym-lbl">লিঙ্গ<select class="hym-sel" data-mc="${i}:gender">${optsHtml(['নারী','পুরুষ'],c.gender||'')}</select></label></div><div class="hym-grid2"><label class="hym-lbl">শিক্ষা<select class="hym-sel" data-mc="${i}:edu">${optsHtml(EDU,c.edu)}</select></label><label class="hym-lbl">পেশা<select class="hym-sel" data-mc="${i}:occ">${optsHtml(OCC,c.occ)}</select></label></div><div class="hym-grid2"><label class="hym-lbl">স্বাস্থ্য<select class="hym-sel" data-mc="${i}:health">${optsHtml(HEALTH,c.health||'কর্মক্ষম')}</select></label><label class="hym-lbl">আয়<input class="hym-inp" data-mc="${i}:income" value="${c.income||''}"></label></div><div class="hym-grid2"><label class="hym-lbl">পড়তে/লিখতে<select class="hym-sel" data-mc="${i}:lit">${optsHtml(LIT,c.lit)}</select></label></div></div>`;
+  if(i===0)return `<div class="hym-card"><b>সদস্য ১ (আবেদনকারী)</b><label class="hym-lbl">নাম<select class="hym-sel" data-mc="0:nameIdx">${nameOpts(c.nameIdx)}</select></label><div class="hym-grid2"><label class="hym-lbl">শিক্ষা<select class="hym-sel" data-mc="0:edu">${optsHtml(EDU,c.edu)}</select></label><label class="hym-lbl">পেশা<select class="hym-sel" data-mc="0:occ">${optsHtml(OCC,c.occ)}</select></label></div><div class="hym-grid2"><label class="hym-lbl">লিঙ্গ<select class="hym-sel" data-mc="0:gender">${optsHtml(['নারী','পুরুষ'],c.gender)}</select></label><label class="hym-lbl">ধর্ম<select class="hym-sel" data-mc="0:religion">${optsHtml(RELIG,c.religion)}</select></label></div><div class="hym-grid2"><label class="hym-lbl">স্বাস্থ্য<select class="hym-sel" data-mc="0:health">${optsHtml(HEALTH,c.health)}</select></label><label class="hym-lbl">আয়<input class="hym-inp" data-mc="0:income" value="${c.income??''}"></label></div><div class="hym-grid2"><label class="hym-lbl">পড়তে/লিখতে<select class="hym-sel" data-mc="0:lit">${optsHtml(LIT,c.lit)}</select></label></div></div>`;
+  return `<div class="hym-card"><b>সদস্য ${en2bn(i+1)}</b><label class="hym-lbl">নাম<select class="hym-sel" data-mc="${i}:nameIdx">${nameOpts(c.nameIdx)}</select></label><div class="hym-grid2"><label class="hym-lbl">সম্পর্ক<select class="hym-sel" data-mc="${i}:relation">${optsHtml(relList,c.relation)}</select></label><label class="hym-lbl">লিঙ্গ<select class="hym-sel" data-mc="${i}:gender">${optsHtml(['নারী','পুরুষ'],c.gender||'')}</select></label></div><div class="hym-grid2"><label class="hym-lbl">শিক্ষা<select class="hym-sel" data-mc="${i}:edu">${optsHtml(EDU,c.edu)}</select></label><label class="hym-lbl">পেশা<select class="hym-sel" data-mc="${i}:occ">${optsHtml(OCC,c.occ)}</select></label></div><div class="hym-grid2"><label class="hym-lbl">স্বাস্থ্য<select class="hym-sel" data-mc="${i}:health">${optsHtml(HEALTH,c.health)}</select></label><label class="hym-lbl">আয়<input class="hym-inp" data-mc="${i}:income" value="${c.income||''}"></label></div><div class="hym-grid2"><label class="hym-lbl">পড়তে/লিখতে<select class="hym-sel" data-mc="${i}:lit">${optsHtml(LIT,c.lit)}</select></label></div></div>`;
 };
 const renderSmart=()=>{
   const docs=cfg.parsedDocs||[];
@@ -557,7 +540,7 @@ const renderSmart=()=>{
   if(docs.length){
     cards+=`<div style="font-weight:800;font-size:12px">📋 সদস্য কনফিগারেশন (${docs.length} জন)</div>`;
     for(let i=0;i<docs.length;i++)cards+=memberCard(i);
-cards+='<button class="hym-btn green" id="hym-confirm-family">✅ কনফার্ম ও ধাপ ৮-এ অটোফিল</button>';
+    cards+='<button class="hym-btn green" id="hym-confirm-family">✅ কনফার্ম ও ধাপ ৮-এ অটোফিল</button>';
   }
   return `<div class="hym-card"><div style="display:flex;justify-content:space-between;align-items:center"><b>🧠 স্মার্ট ফ্যামিলি স্ক্যান ডায়ালগ</b><button class="hym-btn soft" id="hym-copy-ai" style="width:auto">AI Prompt কপি</button></div><label class="hym-lbl">OCR/AI আউটপুট পেস্ট করুন:<textarea id="hym-ocr-ta" class="hym-ta" rows="3" placeholder="[MEMBER-1]...[/MEMBER-1]">${cfg.ocrInput||''}</textarea></label><button class="hym-btn blue" id="hym-submit-ocr">📥 সাবমিট (সদস্য কার্ড তৈরি করুন)</button></div>${cards}`;
 };
@@ -565,7 +548,7 @@ const renderLinked=()=>`<div class="hym-card"><b>🔗 সব ধাপের ল
 const renderStepButtons=()=>`<div class="hym-card"><b>🎯 ধাপ অনুযায়ী আলাদা অটোফিল</b><div class="hym-grid3">${[1,2,3,4,5,6,7,8,9].map(i=>`<button class="hym-btn ${i===3?'soft':'blue'}" data-fill-step="${i}">ধাপ ${['১','২','৩','৪','৫','৬','৭','৮','৯'][i-1]} ${i===3?'(ম্যানুয়াল)':'ফিল'}</button>`).join('')}</div></div>`;
 const renderAuto=()=>`${stepBar()}${renderStepButtons()}${renderSmart()}${renderLinked()}<div class="hym-card"><div style="display:flex;justify-content:space-between;align-items:center"><b>⚡ বর্তমান ধাপ: ${stepNames[step]||''}</b><button class="hym-btn soft ${cfg.autoSync?'on':''}" id="toggle-sync" style="width:auto">${cfg.autoSync?'অটো-সিঙ্ক: ON':'অটো-সিঙ্ক: OFF'}</button></div><button class="hym-btn" id="fill-current">⚡ এই ধাপ ফিল করুন</button>${step===8?'<button class="hym-btn green" id="fill-members-direct">🟢 সব সদস্য কার্ডে অটোফিল করুন</button>':''}<div class="hym-grid2" style="margin-top:4px"><button class="hym-btn soft" id="hym-clear-box" style="background:rgba(255,149,0,.35)">🧹 উইজার্ড বক্স ক্লিয়ার</button><button class="hym-btn red" id="hym-close-btn">✕ এপ ক্লোজ</button></div></div>`;
 const renderGen=()=>`<div class="hym-card"><b>🎨 গ্লাস থিম ও ব্লার ছবি</b><div class="hym-grid2"><button class="hym-btn soft ${cfg.theme==='sunset'?'on':''}" data-theme="sunset">Glassy Sunset</button><button class="hym-btn soft ${cfg.theme==='violet'?'on':''}" data-theme="violet">Glassy Violet</button><button class="hym-btn soft ${cfg.theme==='carbon'?'on':''}" data-theme="carbon">Carbon Glass</button><button class="hym-btn soft ${cfg.theme==='frost'?'on':''}" data-theme="frost">Frost Light</button></div><label class="hym-lbl">🖼️ ব্লার ব্যাকগ্রাউন্ড ছবি:<input type="file" id="hym-bg-file" accept="image/*" class="hym-inp" style="padding:4px"></label>${cfg.bgImg?'<button class="hym-btn soft" id="hym-bg-clear">ব্যাকগ্রাউন্ড ছবি মুছুন</button>':''}<label class="hym-lbl">বিভাগ<input class="hym-inp" data-cfg="div" value="${cfg.div}"></label><label class="hym-lbl">জেলা<input class="hym-inp" data-cfg="dist" value="${cfg.dist}"></label><label class="hym-lbl">উপজেলা<input class="hym-inp" data-cfg="upazila" value="${cfg.upazila}"></label><label class="hym-lbl">পৌরসভা<input class="hym-inp" data-cfg="pourashava" value="${cfg.pourashava}"></label><label class="hym-lbl">ব্যাংক শাখা<input class="hym-inp" data-cfg="branch" value="${cfg.branch}"></label><button class="hym-btn green" id="save-cfg">সেট করুন</button><div class="hym-grid2" style="margin-top:4px"><button class="hym-btn soft" id="hym-clear-box2" style="background:rgba(255,149,0,.35)">🧹 উইজার্ড বক্স ক্লিয়ার</button><button class="hym-btn red" id="hym-close-btn2">✕ এপ ক্লোজ</button></div></div>`;
-  const clearBox=()=>{cfg.ocrInput='';cfg.parsedDocs=[];cfg.memberConfigs=[];cfg.members={};cfg.mobile='';cfg.addr='';cfg.maleCount='১';cfg.femaleCount='১';cfg.totalMembers='০';cfg.childUnder18='০';save();render();status.textContent='🧹 উইজার্ড বক্স ক্লিয়ার হয়েছে';};
+  const clearBox=()=>{const keep={theme:cfg.theme,bgImg:cfg.bgImg};cfg={...DEF,...keep};save();render();status.textContent='🧹 সব ফর্ম-ডেটা মুছে ফেলা হয়েছে';};
 const bind=()=>{
   body.querySelectorAll('[data-step]').forEach(b=>b.onclick=()=>{cfg.manualStep=+b.dataset.step;step=cfg.manualStep;save();render();});
   body.querySelectorAll('[data-floor]').forEach(b=>b.onclick=()=>{cfg.floor=b.dataset.floor;save();render();});
@@ -575,7 +558,7 @@ const bind=()=>{
     if(n===3){status.textContent='ধাপ ৩ ম্যানুয়াল (ছবি/স্বাক্ষর)';return;}
     status.textContent=`⏳ ধাপ ${n} ফিল হচ্ছে...`;
     await fillByNum(n);
-    status.textContent=`✅ ধাপ ${n} ফিল সম্পন্ন`;
+    status.textContent=`ধাপ ${n} প্রক্রিয়া শেষ; ফিল্ডগুলো যাচাই করুন`;
   });
   const bg=body.querySelector('#hym-bg-file');
   if(bg)bg.onchange=e=>{const f=e.target.files&&e.target.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{const img=new Image();img.onload=()=>{const cv=document.createElement('canvas'),mw=600,sc=Math.min(1,mw/img.width);cv.width=Math.round(img.width*sc);cv.height=Math.round(img.height*sc);cv.getContext('2d').drawImage(img,0,0,cv.width,cv.height);cfg.bgImg=cv.toDataURL('image/jpeg',.72);save();applyTheme();render();};img.src=r.result;};r.readAsDataURL(f);};
@@ -589,9 +572,8 @@ const bind=()=>{
     cfg.parsedDocs=docs;
     cfg.memberConfigs=docs.map((d,i)=>{
       const age=calcAge(d.dob);
-      const rel=i===0?'নিজ':(i===1?'স্বামী':'পুত্র');
-      const sp=i===1?spouseStatus(age,EDU[0]):null;
-      return{nameIdx:i,relation:rel,gender:d.gender||(i===0?'নারী':'পুরুষ'),edu:EDU[0],occ:i===0?'গৃহিণী':(i===1?sp.occ:'বেকার'),religion:i===0?(cfg.rel||'ইসলাম'):(cfg.memberConfigs[0]?.religion||'ইসলাম'),lit:LIT[0],health:i===1?sp.health:'কর্মক্ষম',income:i===0?'0':(i===1?sp.income:'0')};
+      const rel=i===0?'নিজ':'';
+      return{nameIdx:i,relation:rel,gender:d.gender||'',edu:'',occ:'',religion:'',lit:'',health:'',income:'',marital:'',stu:''};
     });
     rebuild();save();render();
     status.textContent=`✅ ${docs.length} জন সদস্য তৈরি হয়েছে`;
@@ -604,13 +586,13 @@ const bind=()=>{
   const cf=body.querySelector('#hym-confirm-family');
   if(cf)cf.onclick=async()=>{
     rebuild();render();
-    if(detectStep()===8){status.textContent='⏳ সদস্য কার্ডে ফিল হচ্ছে...';const c=await fillAllMembers();status.textContent=`✅ ${c} জন সদস্য কার্ডে ফিল হয়েছে`;}
+    if(detectStep()===8){status.textContent='⏳ সদস্য কার্ডে ফিল হচ্ছে...';const c=await fillAllMembers();status.textContent=`${c}টি ফিল্ড বসানো হয়েছে; বাকি ফিল্ড যাচাই করুন`;}
     else status.textContent='✅ সদস্য ডেটা প্রস্তুত (ধাপ ৮-এ গিয়ে ফিল করুন)';
   };
   const al=body.querySelector('#apply-linked');if(al)al.onclick=()=>{save();rebuild();render();status.textContent='✅ সব ধাপের কনফিগ লিংক হয়েছে';};
   const ts=body.querySelector('#toggle-sync');if(ts)ts.onclick=()=>{cfg.autoSync=!cfg.autoSync;save();render();status.textContent=cfg.autoSync?'অটো-সিঙ্ক চালু':'অটো-সিঙ্ক বন্ধ';};
-  const fc=body.querySelector('#fill-current');if(fc)fc.onclick=async()=>{status.textContent='⏳ ফিল হচ্ছে...';await fillCurrent();status.textContent=`✅ ধাপ ${step} ফিল সম্পন্ন`;};
-  const fm=body.querySelector('#fill-members-direct');if(fm)fm.onclick=async()=>{status.textContent='⏳ সব সদস্য কার্ডে ফিল হচ্ছে...';const c=await fillAllMembers();status.textContent=`✅ ${c} জন সদস্য কার্ডে ফিল হয়েছে`;};
+  const fc=body.querySelector('#fill-current');if(fc)fc.onclick=async()=>{status.textContent='⏳ ফিল হচ্ছে...';await fillCurrent();status.textContent=`ধাপ ${step} প্রক্রিয়া শেষ; ফিল্ডগুলো যাচাই করুন`;};
+  const fm=body.querySelector('#fill-members-direct');if(fm)fm.onclick=async()=>{status.textContent='⏳ সব সদস্য কার্ডে ফিল হচ্ছে...';const c=await fillAllMembers();status.textContent=`${c}টি ফিল্ড বসানো হয়েছে; বাকি ফিল্ড যাচাই করুন`;};
   const c1=body.querySelector('#hym-clear-box');if(c1)c1.onclick=clearBox;
   const c2=body.querySelector('#hym-clear-box2');if(c2)c2.onclick=clearBox;
   const x1=body.querySelector('#hym-close-btn');if(x1)x1.onclick=()=>{dock.style.display='none';};
@@ -618,9 +600,9 @@ const bind=()=>{
   body.querySelectorAll('[data-cfg]').forEach(i=>i.oninput=i.onchange=()=>{cfg[i.dataset.cfg]=i.value;save();});
   const sv=body.querySelector('#save-cfg');if(sv)sv.onclick=()=>{save();rebuild();render();status.textContent='সেভ হয়েছে';};
 };
-const render=()=>{title.textContent=`AL MUHID · ধাপ ${['১','২','৩','৪','৫','৬','৭','৮','৯'][step-1]||step} · ${stepNames[step]||''}`;body.innerHTML=activeTab==='auto'?renderAuto():renderGen();bind();};
+const render=()=>{title.textContent=`AL MUHID FINAL v2.3 · ধাপ ${['১','২','৩','৪','৫','৬','৭','৮','৯'][step-1]||step} · ${stepNames[step]||''}`;body.innerHTML=activeTab==='auto'?renderAuto():renderGen();bind();};
 let last=step,busy=false;
-setInterval(async()=>{
+window.__AL_MUHID_FC_TIMER=setInterval(async()=>{
   const d=detectStep();
   if(d!==last){
     last=d;cfg.activeStep=d;cfg.manualStep=0;step=d;save();render();
@@ -628,7 +610,7 @@ setInterval(async()=>{
     if(cfg.autoSync&&d!==3&&!busy){
       busy=true;status.textContent=`⚡ ধাপ ${step} অটো-ফিল হচ্ছে...`;
       await wait(600);
-      try{await fillCurrent();status.textContent=`✅ ধাপ ${step} অটো-ফিল সম্পন্ন`;}catch{}
+      try{await fillCurrent();status.textContent=`ধাপ ${step} অটো-ফিল চেষ্টা শেষ; ফিল্ডগুলো যাচাই করুন`;}catch{}
       busy=false;
     }
   }
@@ -652,5 +634,4 @@ dock.addEventListener('mousedown',sd);document.addEventListener('mousemove',dd);
 dock.addEventListener('touchstart',sd,{passive:true});document.addEventListener('touchmove',dd,{passive:true});document.addEventListener('touchend',()=>drag=0);
 render();
 })();
-
 

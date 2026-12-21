@@ -10,20 +10,23 @@ let cfg=(()=>{try{const s=JSON.parse(localStorage.getItem(KEY)||'{}');return{...
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(cfg));}catch{}};
 const bn2en=s=>String(s||'').replace(/[০-৯]/g,c=>'0123456789'['০১২৩৪৫৬৭৮৯'.indexOf(c)]);
 const en2bn=s=>String(s||'').replace(/[0-9]/g,d=>'০১২৩৪৫৬৭৮৯'[+d]);
-const norm=s=>bn2en(s).replace(/[\*:：|।,\(\)]/g,' ').replace(/\s+/g,' ').trim().toLowerCase();
+const bnNorm=s=>{try{return String(s||'').normalize('NFC').replace(/[\u200c\u200d]/g,'');}catch{return String(s||'');}};
+const norm=s=>bnNorm(bn2en(s)).replace(/[\*:：|।,\(\)\-–—_]/g,' ').replace(/\s+/g,' ').trim().toLowerCase();
 const wait=ms=>new Promise(r=>setTimeout(r,ms));
 const isVis=el=>!!(el&&el.getClientRects().length>0&&getComputedStyle(el).visibility!=='hidden'&&getComputedStyle(el).display!=='none');
 const inDock=el=>!!(el&&el.closest&&el.closest('#'+DOCK_ID));
 const fire=e=>['focus','input','change','blur'].forEach(t=>{try{e.dispatchEvent(new Event(t,{bubbles:true,composed:true}));}catch{}});
 const mark=el=>{if(!el)return;try{const o=el.style.outline;el.style.outline='2px solid #34c759';setTimeout(()=>{el.style.outline=o;},1800);}catch{}};
+const DBG=true;
+const dlog=(...a)=>{if(DBG)try{console.log('[AL-MUHID]',...a);}catch{}};
 const setText=(el,val)=>{
   if(!el||el.disabled||el.readOnly||val===undefined||val===null||val==='')return false;
   let v=String(val).trim();
   try{
     if(el.type==='date'){
-      const m=bn2en(v).match(/(\d{1,2})[\/\-\.](\d{1,2})[\/\-\.](\d{4})/);
+      const m=bn2en(v).match(/(\d{1,2})[\/\-.](\d{1,2})[\/\-.](\d{4})/);
       if(m)v=`${m[3]}-${m[2].padStart(2,'0')}-${m[1].padStart(2,'0')}`;
-    }else if(el.type==='number'){
+    }else if(el.type==='number'||el.type==='tel'){
       v=bn2en(v).replace(/[^\d.]/g,'');
     }
     el.scrollIntoView({block:'center'});
@@ -39,17 +42,20 @@ const setText=(el,val)=>{
     el.dispatchEvent(new Event('blur',{bubbles:true,composed:true}));
     if(el.type==='date'&&el.value!==v){el.value=v;el.dispatchEvent(new Event('input',{bubbles:true}));el.dispatchEvent(new Event('change',{bubbles:true}));}
     mark(el);
+    dlog('setText OK:',el.tagName,el.type||'',v.slice(0,30));
     return true;
-  }catch{return false;}
+  }catch(e){dlog('setText FAIL:',e.message);return false;}
 };
-const fireClick=el=>{
+  const fireClick=el=>{
   if(!el)return;
   const o={bubbles:true,cancelable:true,composed:true,view:window};
-  ['pointerdown','mousedown','pointerup','mouseup','click'].forEach(t=>{try{el.dispatchEvent(t.startsWith('pointer')?new PointerEvent(t,o):new MouseEvent(t,o));}catch{}});
-  try{el.click&&el.click();}catch{}
+  ['pointerdown','mousedown','pointerup','mouseup'].forEach(t=>{try{el.dispatchEvent(t.startsWith('pointer')?new PointerEvent(t,o):new MouseEvent(t,o));}catch{}});
+  try{el.click();}catch{try{el.dispatchEvent(new MouseEvent('click',o));}catch{}}
 };
 const getOpts=anchor=>{
   const out=[],seen=new Set();
+  const r=anchor.getBoundingClientRect();
+  const near=(el)=>{const b=el.getBoundingClientRect();const dy=Math.min(Math.abs(b.top-r.bottom),Math.abs(b.bottom-r.top),Math.abs(b.top-r.top));return dy<500;};
   const add=el=>{
     if(!el||seen.has(el)||!isVis(el)||inDock(el))return;
     const txt=(el.innerText||'').trim();
@@ -58,22 +64,13 @@ const getOpts=anchor=>{
     if([...el.children].some(ch=>norm(ch.innerText||'')===norm(txt)))return;
     seen.add(el);out.push({el,text:norm(txt)});
   };
-  document.querySelectorAll('[role="option"]').forEach(add);
+  document.querySelectorAll('[role="option"]').forEach(o=>{if(isVis(o)&&!inDock(o)&&near(o))add(o);});
   if(out.length)return out;
-  const r=anchor.getBoundingClientRect();
   const cands=[];
   document.querySelectorAll('[role="listbox"],[role="menu"],[class*="dropdown"],[class*="popup"],[class*="menu"],[class*="overlay"],[class*="portal"],[class*="listbox"],[class*="options"]').forEach(el=>{
     if(!isVis(el)||inDock(el))return;
     const b=el.getBoundingClientRect();
     if(b.width>20&&b.height>10&&b.width<950&&b.height<950)cands.push(el);
-  });
-  document.querySelectorAll('body *').forEach(el=>{
-    if(!isVis(el)||inDock(el))return;
-    const cs=getComputedStyle(el);
-    if((cs.position==='absolute'||cs.position==='fixed')&&(parseInt(cs.zIndex||'0',10)||0)>=50){
-      const b=el.getBoundingClientRect();
-      if(b.width>20&&b.height>10&&b.width<950&&b.height<950&&el.innerText&&el.innerText.trim().length<900)cands.push(el);
-    }
   });
   const scored=cands.map(el=>{
     const b=el.getBoundingClientRect();
@@ -88,8 +85,9 @@ const setDrop=async(el,target)=>{
   if(!el||target===undefined||target===null||target==='')return false;
   const t=String(target).trim(),trg=norm(t);
   if(!trg)return false;
-  if(el.tagName==='SELECT'){const o=[...el.options].find(x=>norm(x.textContent)===trg||norm(x.value)===trg);
-    if(!o)return false;
+  if(el.tagName==='SELECT'){
+    const o=[...el.options].find(x=>norm(x.textContent)===trg||norm(x.value)===trg);
+    if(!o){dlog('setDrop SELECT no match:',trg);return false;}
     const setter=Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype,'value')?.set;
     if(setter)setter.call(el,o.value);else el.value=o.value;
     el.dispatchEvent(new Event('input',{bubbles:true,composed:true}));
@@ -97,6 +95,7 @@ const setDrop=async(el,target)=>{
     await wait(40);
     const ok=el.value===o.value;
     if(ok)mark(el);
+    dlog('setDrop SELECT:',ok?'OK':'FAIL',trg);
     return ok;
   }
   if(norm(el.value||'')===trg){mark(el);return true;}
@@ -125,6 +124,7 @@ const setDrop=async(el,target)=>{
       const selected=norm(el.value||el.getAttribute('aria-valuetext')||el.innerText||'');
       const ok=selected===trg||selected.includes(trg)||trg.includes(selected)&&selected.length>2;
       if(ok)mark(el);
+      dlog('setDrop CUSTOM:',ok?'OK':'FAIL',trg,'selected=',selected.slice(0,30));
       return ok;
     }
   }
@@ -144,15 +144,20 @@ const setDrop=async(el,target)=>{
     const selected=norm(el.value||el.getAttribute('aria-valuetext')||'');
     const ok=selected===trg||selected.includes(trg)||trg.includes(selected)&&selected.length>2;
     if(ok)mark(el);
+    dlog('setDrop NEAR:',ok?'OK':'FAIL',trg);
     return ok;
   }
-  return false;
-  await wait(180);
+  try{el.focus();}catch{}
+  await wait(80);
   try{el.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',code:'Enter',keyCode:13,which:13,bubbles:true}));}catch{}
-  await wait(100);
+  await wait(80);
+  try{el.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',code:'Escape',keyCode:27,bubbles:true}));}catch{}
   try{el.blur();}catch{}
-  mark(el);
-  return true;
+  const finalSel=norm(el.value||el.getAttribute('aria-valuetext')||'');
+  const ok2=finalSel===trg||finalSel.includes(trg);
+  if(ok2)mark(el);
+  dlog('setDrop ENTER:',ok2?'OK':'FAIL',trg);
+  return ok2;
 };
 const pickCheck=lbl=>{
   const t=norm(lbl);
@@ -166,9 +171,9 @@ const pickCheck=lbl=>{
   }
   return false;
 };
-const calcAge=dob=>{const m=bn2en(dob).match(/(\d{1,2})[\/\-\.](\d{1,2})[\/\-\.](\d{4})/);if(!m)return null;const [dd,mm,yy]=[+m[1],+m[2],+m[3]];const n=new Date();let a=n.getFullYear()-yy;if(n.getMonth()+1<mm||(n.getMonth()+1===mm&&n.getDate()<dd))a--;return a;};
+const calcAge=dob=>{const m=bn2en(dob).match(/(\d{1,2})[\/\-.](\d{1,2})[\/\-.](\d{4})/);if(!m)return null;const [dd,mm,yy]=[+m[1],+m[2],+m[3]];const n=new Date();let a=n.getFullYear()-yy;if(n.getMonth()+1<mm||(n.getMonth()+1===mm&&n.getDate()<dd))a--;return a;};
 const ageBracket=a=>{if(a===null)return'';if(a<=17)return'১৮ বছরের কম';if(a<=24)return'১৮-২৪ বছর';if(a<=40)return'২৫-৪০ বছর';if(a<=59)return'৪১-৫৯ বছর';return'৬০ বছর বা তার বেশি';};
-  const getLabelText=(el,root=document.body)=>{
+const getLabelText=(el,root=document.body)=>{
   let parts=[];
   if(el.id){try{const l=document.querySelector(`label[for="${CSS.escape(el.id)}"]`);if(l&&!inDock(l))parts.push(l.innerText);}catch{}}
   if(el.getAttribute('aria-label'))parts.push(el.getAttribute('aria-label'));
@@ -179,14 +184,14 @@ const ageBracket=a=>{if(a===null)return'';if(a<=17)return'১৮ বছরের
   while(par&&d<4){
     if(par!==root){
       par.querySelectorAll(':scope > label,:scope > .form-label,:scope > legend').forEach(lb=>{if(!inDock(lb)&&lb.innerText&&lb.innerText.trim().length<120&&!lb.querySelector('input,select,textarea'))parts.push(lb.innerText);});
-add(par.previousElementSibling);
+      add(par.previousElementSibling);
     }
     if(par===root)break;
     par=par.parentElement;d++;
   }
   return norm(parts.join(' '));
 };
-const findField=(regs,root=document.body,selector='input[type="text"],input[type="number"],input[type="date"],input:not([type]),select,textarea')=>{
+const findField=(regs,root=document.body,selector='input[type="text"],input[type="tel"],input[type="email"],input[type="number"],input[type="date"],input:not([type]),select,textarea,[contenteditable="true"]')=>{
   const rs=(Array.isArray(regs)?regs:[regs]).map(r=>r instanceof RegExp?r:new RegExp(r,'i'));
   const els=[...root.querySelectorAll(selector)].filter(el=>isVis(el)&&!inDock(el));
   let best=null,bestLen=9999;
@@ -202,7 +207,7 @@ const findField=(regs,root=document.body,selector='input[type="text"],input[type
   }
   return best;
 };
-const parseOcrBlock=raw=>{
+  const parseOcrBlock=raw=>{
   const txt=String(raw||'').replace(/\u00a0/g,' '),cl=bn2en(txt),out={};
   const lines=txt.split(/\r?\n/).map(x=>x.replace(/[•●▪]/g,' ').trim()).filter(Boolean);
   const clean=v=>String(v||'').replace(/^\s*[-:：|]+\s*/,'').replace(/\s{2,}/g,' ').trim();
@@ -224,7 +229,6 @@ const parseOcrBlock=raw=>{
   if(/জন্ম\s*নিবন্ধন|birth\s*registration/i.test(txt))out.idType='2';
   else if(/জাতীয়\s*পরিচিতি|জাতীয়\s*পরিচিতি|এন\s*আই\s*ডি|\bnid\b/i.test(txt))out.idType='1';
   else out.idType='';
-  // If OCR is plain, infer only a high-confidence Bengali/English name line after explicit name label.
   if(!out.bn){const m=txt.match(/(?:সম্পূর্ণ\s*)?নাম\s*\(?(?:বাংলা|বাংলায়)\)?\s*[:：|]\s*([^\r\n]+)/i);if(m)out.bn=clean(m[1]);}
   if(!out.en){const m=txt.match(/(?:সম্পূর্ণ\s*)?নাম\s*\(?(?:ইংরেজি|ইংরেজিতে)\)?\s*[:：|]\s*([^\r\n]+)/i);if(m)out.en=clean(m[1]);}
   return out;
@@ -259,11 +263,12 @@ const AI_PROMPT=`তুমি বাংলাদেশের NID ও জন্�
 নিয়ম:
 ১. বাংলা ও ইংরেজি নাম কখনো মেশাবে না।
 ২. জন্ম তারিখ DD/MM/YYYY ফরম্যাটে হবে।
-৩. নম্বরের ধরন আলাদা করে NID অথবা জন্ম নিবন্ধন লিখবে; নম্বর স্পেস ছাড়া ইংরেজি সংখ্যায় হবে। ধরন নিশ্চিত না হলে নম্বরের ধরন ফাঁকা রাখবে এবং তা অটোফিল করবে না।
-৭. OCR-এ নেই এমন শিক্ষা, পেশা, আয়, স্বাস্থ্য, ধর্ম, সম্পর্ক, ঠিকানা বা বৈবাহিক অবস্থা বানিয়ে লিখবে না। ৮. একই ডকুমেন্টের বাইরে অন্য সদস্যের তথ্য দিয়ে ফাঁকা ঘর পূরণ করবে না।
+৩. নম্বরের ধরন আলাদা করে NID অথবা জন্ম নিবন্ধন লিখবে; নম্বর স্পেস ছাড়া ইংরেজি সংখ্যায় হবে। ধরন নিশ্চিত না হলে নম্বরের ধরন ফাঁকা রাখবে এবং তা অটোফিল করবে না।
+৭. OCR-এ নেই এমন শিক্ষা, পেশা, আয়, স্বাস্থ্য, ধর্ম, সম্পর্ক, ঠিকানা বা বৈবাহিক অবস্থা বানিয়ে লিখবে না।
+৮. একই ডকুমেন্টের বাইরে অন্য সদস্যের তথ্য দিয়ে ফাঁকা ঘর পূরণ করবে না।
 ৪. কার্ডে পিতা/মাতার নাম না থাকলে ফাঁকা রাখবে; অন্য সদস্যের তথ্য থেকে কপি করবে না।
 ৫. সন্তানের জন্ম নিবন্ধনে পিতা-মাতার নাম থাকলে তা অবশ্যই উল্লেখ করবে।
-৬. কোনো নামের ভাষান্তর/লিপ্যন্তর নিশ্চিত না হলে ফাঁকা রাখবে; নিজের অনুমান দিয়ে পূরণ করবে না।`;
+৬. কোনো নামের ভাষান্তর/লিপ্যন্তর নিশ্চিত না হলে ফাঁকা রাখবে; নিজের অনুমান দিয়ে পূরণ করবে না।`;
 const EDU=['নিরক্ষর/কোনো শিক্ষা প্রতিষ্ঠানে যায়নি','১ম-৫ম','৬ষ্ঠ–৭ম','৮ম–৯ম','এসএসসি/দাখিল/সমমান','এইচএসসি/আলিম/এ-লেভেল','স্নাতক/সমমান','স্নাতকোত্তর/সমমান'];
 const OCC=['গৃহিণী','বেকার','ছাত্র/ছাত্রী','দিনমজুর','কৃষি শ্রমিক','অকৃষি খাতে শ্রম','ব্যবসায়ী','চাকরি','প্রবাসী','প্রযোজ্য নয়','অন্যান্য'];
 const HEALTH=['কর্মক্ষম','আংশিক কর্মক্ষম','সম্পূর্ণ অক্ষম'];
@@ -272,8 +277,7 @@ const RELIG=['ইসলাম','হিন্দু','বৌদ্ধ','খ্র
 const LIT=['কোনোটিই পারেন না','পড়তে পারেন','পড়তে ও লিখতে পারেন'];
 const litFromEdu=e=>!e||/নিরক্ষর|কোনো শিক্ষা/.test(e)?'কোনোটিই পারেন না':'পড়তে ও লিখতে পারেন';
 const edu7=e=>{if(!e||/নিরক্ষর/.test(e))return'নিরক্ষর';if(/১ম-৫ম/.test(e))return'প্রাথমিক';if(/৬ষ্ঠ|৭ম|৮ম|৯ম/.test(e))return'নিম্ন মাধ্যমিক';if(/এসএসসি|দাখিল/.test(e))return'মাধ্যমিক';if(/এইচএসসি|আলিম/.test(e))return'উচ্চ মাধ্যমিক';if(/স্নাতক/.test(e))return'স্নাতক';return e;};
-const spouseStatus=()=>({health:'',income:'',occ:''});
-  const rebuild=()=>{
+const rebuild=()=>{
   const docs=cfg.parsedDocs||[],cfgs=cfg.memberConfigs||[];
   if(!cfgs.length)return;
   const members={1:{},2:{},3:{},4:{},5:{}};
@@ -282,14 +286,13 @@ const spouseStatus=()=>({health:'',income:'',occ:''});
   cfgs.forEach((c,i)=>{
     const idx=i+1,doc=docs[c.nameIdx]||docs[i]||{},age=calcAge(doc.dob);
     const rel=c.relation||(idx===1?'নিজ':'');
-    const isSpouse=/স্বামী|স্ত্রী/.test(rel),isChild=/পুত্র|কন্যা|ছেলে|মেয়ে|সন্তান/.test(rel);
+    const isSpouse=/স্বামী|স্ত্রী/.test(rel);
     if(isSpouse)hasSpouse=true;
     let gender=c.gender||doc.gender||'';
     const edu=c.edu||'',lit=c.lit||'';
     let occ=c.occ||'',health=c.health||'';
     let income=c.income!==undefined&&c.income!==''?String(c.income):'';
     const stu=c.stu||'';
-    /* Marital status, income, occupation, health and literacy must come from the user/card, not guesses. */
     const marital=c.marital||'';
     members[idx]={bn:doc.bn||'',en:doc.en||'',nid:doc.nid||'',dob:doc.dob||'',faBn:doc.faBn||'',faEn:doc.faEn||'',moBn:doc.moBn||'',moEn:doc.moEn||'',gender,age,idType:doc.idType||'',rel:rel||(idx===1?'নিজ':''),religion:c.religion||'',marital,edu,lit,occ,stu,health,income:String(income)};
   });
@@ -305,12 +308,16 @@ const spouseStatus=()=>({health:'',income:'',occ:''});
   cfg.spouseEdu=hasSpouse&&scfg?.edu?edu7(scfg.edu):'';
   save();
 };
-const findHead=keys=>{
-  const ks=keys.map(norm);
-  return [...document.querySelectorAll('div,span,h1,h2,h3,h4,h5,h6,p,strong,section')].filter(el=>isVis(el)&&!inDock(el)&&el.innerText&&el.innerText.trim().length<55&&ks.some(k=>norm(el.innerText).includes(k))).sort((a,b)=>(a.innerText||'').length-(b.innerText||'').length)[0]||null;
+  const findHead=keys=>{
+  const ks=keys.map(k=>norm(k));
+  return [...document.querySelectorAll('div,span,h1,h2,h3,h4,h5,h6,p,strong,section')].filter(el=>{
+    if(!isVis(el)||inDock(el))return false;
+    const t=norm(el.innerText||'');
+    return t&&el.innerText.trim().length<55&&ks.some(k=>t.includes(k));
+  }).sort((a,b)=>(a.innerText||'').length-(b.innerText||'').length)[0]||null;
 };
 const detectStep=()=>{
-  if(findHead(['সদস্য - ১','সদস্য - ২','সদস্য ১','সদস্য ২']))return 8;
+  if(findHead(['সদস্য - ১','সদস্য - ২','সদস্য ১','সদস্য ২','সদস্য নং ১']))return 8;
   if(findHead(['অর্থ ব্যবহার'])&&findHead(['খাদ্য ও পরিবারের']))return 9;
   if(findHead(['যোগ্যতার অন্যান্য তথ্য']))return 7;
   if(findHead(['ব্যাংক/এমএফএস','ব্যাংক শাখার নাম']))return 6;
@@ -324,22 +331,31 @@ const detectStep=()=>{
 const fillStep1=async()=>{
   const m=cfg.members[1]||{};
   const bh=findField([/ভাতা কার্যক্রম|ডাটা কার্যক্রম/]);
-  if(bh)await setDrop(bh,'ফ্যামিলি কার্ড');
+  if(bh){const ok=await setDrop(bh,'ফ্যামিলি কার্ড');dlog('step1 bh:',ok);}
   await wait(120);
   const sec=findHead(['যাচাইকরণ'])?.closest('div,section')||document.body;
   const rads=[...sec.querySelectorAll('input[type="radio"]')].filter(el=>isVis(el)&&!inDock(el));
-  const nr=m.idType?rads.find(r=>r.value===String(m.idType)):null;
-  if(nr&&!nr.checked){nr.click();fire(nr);}
+  let nr=null;
+  if(m.idType){
+    nr=rads.find(r=>r.value===String(m.idType));
+    if(!nr){
+      nr=rads.find(r=>{
+        const t=norm((r.closest('label')?.innerText)||r.parentElement?.innerText||'');
+        return m.idType==='1'?t.includes('জাতীয় পরিচিতি')||t.includes('এনআইডি'):t.includes('জন্ম নিবন্ধন');
+      });
+    }
+  }
+  if(nr&&!nr.checked){nr.click();fire(nr);mark(nr);dlog('step1 radio: OK');}
   const elBn=findField([/সম্পূর্ণ নাম.*বাংলা|বাংলা.*নাম|নাম.*বাংলায়/],sec)||findField([/বাংলা নাম|নাম বাংলায়/],document);
   const elEn=findField([/সম্পূর্ণ নাম.*ইংরেজি|ইংরেজি.*নাম|নাম.*ইংরেজিতে/],sec)||findField([/ইংরেজি নাম|নাম ইংরেজিতে/],document);
   const elNid=findField([/জাতীয় পরিচিতি নম্বর|এনআইডি/],sec)||findField([/জাতীয় পরিচিতি নম্বর|এনআইডি/],document);
   const elDob=findField([/জন্ম তারিখ/],sec)||findField([/জন্ম তারিখ/],document);
   const elGen=findField([/লিঙ্গ/],sec)||findField([/লিঙ্গ/],document);
-  if(elBn&&m.bn)setText(elBn,m.bn);
-  if(elEn&&m.en)setText(elEn,m.en);
-  if(elNid&&m.nid&&m.idType)setText(elNid,m.nid);
-  if(elDob&&m.dob)setText(elDob,m.dob);
-  if(elGen&&m.gender)await setDrop(elGen,m.gender);
+  if(elBn&&m.bn){const ok=setText(elBn,m.bn);dlog('step1 bn:',ok);}
+  if(elEn&&m.en){const ok=setText(elEn,m.en);dlog('step1 en:',ok);}
+  if(elNid&&m.nid&&m.idType){const ok=setText(elNid,m.nid);dlog('step1 nid:',ok);}
+  if(elDob&&m.dob){const ok=setText(elDob,m.dob);dlog('step1 dob:',ok);}
+  if(elGen&&m.gender){const ok=await setDrop(elGen,m.gender);dlog('step1 gen:',ok);}
 };
 const fillStep2=async()=>{
   const m=cfg.members[1]||{};
@@ -361,12 +377,10 @@ const fillStep2=async()=>{
   await wait(100);
   if(elMar)await setDrop(elMar,m.marital||cfg.mar);
   await wait(120);
-if(elRel)await setDrop(elRel,m.religion||cfg.rel);
-  
+  if(elRel)await setDrop(elRel,m.religion||cfg.rel);
   if(elAge&&m.age&&!elAge.value.trim())setText(elAge,String(m.age));
 };
 const fillStep4=async()=>{
-  // Same-as-permanent checkbox is intentionally left for manual confirmation.
   const sec=findHead(['যোগাযোগের তথ্য'])?.closest('div,section')||document.body;
   const pairs=[[/বিভাগ/,cfg.div],[/জেলা/,cfg.dist],[/এলাকার ধরন/,cfg.areaType],[/উপজেলা/,cfg.upazila],[/সাব লোকেশন/,cfg.subLoc],[/পৌরসভা/,cfg.pourashava],[/ওয়ার্ড|ওয়ার্ড/,cfg.ward],[/পোস্ট কোড/,cfg.post],[/গ্রাম|বাড়ি|ঠিকানা/,cfg.addr]];
   for(const [re,val] of pairs){
@@ -379,7 +393,7 @@ const fillStep4=async()=>{
     }
   }
 };
-  const fillStep5=async()=>{
+const fillStep5=async()=>{
   const sec=findHead(['ফ্যামিলি কার্ড অনুযায়ী বিস্তারিত'])?.closest('div,section')||document.body;
   const items=[[/পুরুষ সদস্য/,cfg.maleCount],[/নারী সদস্য/,cfg.femaleCount],[/হিজড়া/,cfg.thirdGenderCount],[/সমাজসেবা|প্রশিক্ষণ|আর্থিক সুবিধা/,cfg.socialBenefit],[/মোবাইল ব্যাংকিং|হিসাব নম্বর/,cfg.mfs],[/বিদেশে.*পুরুষ/,cfg.abroadMale],[/বিদেশে.*মহিলা|বিদেশে.*নারী/,cfg.abroadFemale],[/বিদেশে.*হিজড়া/,cfg.abroadThirdGender]];
   for(const [re,val] of items){
@@ -415,7 +429,7 @@ const fillStep9=async()=>{
   const all=[...document.querySelectorAll('div,span,h1,h2,h3,h4,h5,h6,p,strong')].filter(el=>{
     if(!isVis(el)||inDock(el))return false;
     const t=(el.innerText||'').trim();
-    return t.length>0&&t.length<50&&/^সদস্য\s*[-–]?\s*[১২৩৪৫1-5](\s|$|\(|-)/.test(t);
+    return t.length>0&&t.length<50&&/^সদস্য\s*(?:নং|নম্বর)?\s*[-–—]?\s*[১২৩৪৫1-5](\s|$|\(|-)/.test(t);
   });
   const heads=all.filter(h=>!all.some(o=>o!==h&&h.contains(o)));
   const cards=[];
@@ -452,16 +466,17 @@ const fillMemberCard=async(card,idx)=>{
     if(t&&!t.checked){t.click();fire(t);mark(t);return true;}return !!t?.checked;
   };
   if(groups.length){
-const g0=rads.filter(r=>r.name===groups[0]);
+    const g0=rads.filter(r=>r.name===groups[0]);
     if(d.idType&&pick(g0,d.idType,d.idType==='2'?'জন্মনিবন্ধন':'জাতীয় পরিচিতি'))filled++;
     if(groups[1]){const g1=rads.filter(r=>r.name===groups[1]);if(d.stu==='হ্যাঁ'){if(pick(g1,'1','হ্যাঁ'))filled++;}else if(d.stu==='না'){if(pick(g1,'0','না'))filled++;}}
-    /* Other radio groups are left untouched unless the user explicitly configures them. */
   }
+  dlog('member',idx,'filled:',filled);
   return {filled};
 };
 const fillAllMembers=async()=>{
   if(cfg.memberConfigs&&cfg.memberConfigs.length&&cfg.parsedDocs&&cfg.parsedDocs.length)rebuild();
   const cards=getMemberCards();
+  dlog('getMemberCards found:',cards.length);
   let count=0;
   for(const c of cards){
     if(!cfg.members[c.idx]?.bn&&!cfg.members[c.idx]?.en&&c.idx>1)continue;
@@ -480,8 +495,11 @@ const fillByNum=async n=>{
   else if(n===8)await fillAllMembers();
   else if(n===9)await fillStep9();
 };
-const fillCurrent=async()=>await fillByNum(detectStep());
-  const THEMES={sunset:'linear-gradient(135deg,rgba(255,94,58,.86),rgba(255,153,102,.68),rgba(138,43,226,.76))',violet:'linear-gradient(135deg,rgba(88,86,214,.88),rgba(155,89,182,.72),rgba(52,152,219,.78))',carbon:'linear-gradient(135deg,rgba(16,20,30,.94),rgba(30,36,52,.9))',frost:'linear-gradient(135deg,rgba(245,247,250,.92),rgba(220,230,245,.88))'};
+const fillCurrent=async()=>{
+  if(cfg.parsedDocs&&cfg.parsedDocs.length&&cfg.memberConfigs&&cfg.memberConfigs.length)rebuild();
+  return await fillByNum(cfg.manualStep||detectStep());
+};
+const THEMES={sunset:'linear-gradient(135deg,rgba(255,94,58,.86),rgba(255,153,102,.68),rgba(138,43,226,.76))',violet:'linear-gradient(135deg,rgba(88,86,214,.88),rgba(155,89,182,.72),rgba(52,152,219,.78))',carbon:'linear-gradient(135deg,rgba(16,20,30,.94),rgba(30,36,52,.9))',frost:'linear-gradient(135deg,rgba(245,247,250,.92),rgba(220,230,245,.88))'};
 const st=document.createElement('style');st.id='al-muhid-fc-style';
 st.textContent=`#${DOCK_ID}{position:fixed;right:14px;bottom:14px;width:450px;height:660px;max-width:95vw;min-width:300px;min-height:48px;z-index:999999;border-radius:28px;display:flex;flex-direction:column;overflow:hidden;font:13px/1.45 -apple-system,BlinkMacSystemFont,"SF Pro Text","Noto Sans Bengali",system-ui,sans-serif;box-shadow:0 22px 55px rgba(0,0,0,.45),inset 0 1px 0 rgba(255,255,255,.45);backdrop-filter:blur(22px) saturate(180%);-webkit-backdrop-filter:blur(22px) saturate(180%);border:1.5px solid rgba(255,255,255,.35);color:#fff}
 #${DOCK_ID} .hym-bglayer{position:absolute;inset:-20px;background-size:cover;background-position:center;filter:blur(14px) brightness(.8);z-index:0;pointer-events:none}
@@ -517,7 +535,7 @@ st.textContent=`#${DOCK_ID}{position:fixed;right:14px;bottom:14px;width:450px;he
 document.head.appendChild(st);
 const dock=document.createElement('div');
 dock.id=DOCK_ID;
-dock.innerHTML=`<div class="hym-bglayer" id="hym-bglayer"></div><div class="hym-bgmesh" id="hym-bgmesh"></div><div class="hym-content"><div class="hym-hd" id="hym-hd"><div class="hym-hd-l"><div class="hym-avatar" id="hym-avatar"></div><span id="hym-title">AL MUHID</span></div><div class="hym-hd-r"><span class="hym-timer" id="hym-timer">⏱ 00:00</span><button class="hym-ic" id="hym-dec">−</button><button class="hym-ic" id="hym-inc">+</button><button class="hym-ic" id="hym-move">✥</button><button class="hym-ic" id="hym-th">🎨</button><button class="hym-ic" id="hym-clear-all">🧹</button><button class="hym-ic" id="hym-min">⌄</button><button class="hym-ic" id="hym-close-app" style="background:rgba(255,59,48,.55)">✕</button></div></div><div class="hym-tabs"><button class="hym-tab" id="tab-gen">থিম ও সেটিংস</button><button class="hym-tab on" id="tab-auto">অটো-ফিল বোর্ড</button></div><div class="hym-body" id="hym-body"></div><div class="hym-ft"><span id="hym-status">প্রস্তুত</span><span>AL MUHID FINAL v2.3 · v21.1</span></div></div>`;
+dock.innerHTML=`<div class="hym-bglayer" id="hym-bglayer"></div><div class="hym-bgmesh" id="hym-bgmesh"></div><div class="hym-content"><div class="hym-hd" id="hym-hd"><div class="hym-hd-l"><div class="hym-avatar" id="hym-avatar"></div><span id="hym-title">AL MUHID</span></div><div class="hym-hd-r"><span class="hym-timer" id="hym-timer">⏱ 00:00</span><button class="hym-ic" id="hym-dec">−</button><button class="hym-ic" id="hym-inc">+</button><button class="hym-ic" id="hym-move">✥</button><button class="hym-ic" id="hym-th">🎨</button><button class="hym-ic" id="hym-clear-all">🧹</button><button class="hym-ic" id="hym-min">⌄</button><button class="hym-ic" id="hym-close-app" style="background:rgba(255,59,48,.55)">✕</button></div></div><div class="hym-tabs"><button class="hym-tab" id="tab-gen">থিম ও সেটিংস</button><button class="hym-tab on" id="tab-auto">অটো-ফিল বোর্ড</button></div><div class="hym-body" id="hym-body"></div><div class="hym-ft"><span id="hym-status">প্রস্তুত</span><span>AL MUHID FINAL v2.3 · v21.2 FIXED</span></div></div>`;
 document.body.appendChild(dock);
 const body=dock.querySelector('#hym-body'),title=dock.querySelector('#hym-title'),status=dock.querySelector('#hym-status'),timerEl=dock.querySelector('#hym-timer');
 const applyTheme=()=>{const th=THEMES[cfg.theme]||THEMES.sunset;dock.querySelector('#hym-bgmesh').style.background=cfg.bgImg?'rgba(15,20,35,.35)':th;const b=dock.querySelector('#hym-bglayer'),a=dock.querySelector('#hym-avatar');if(cfg.bgImg){b.style.backgroundImage=`url(${cfg.bgImg})`;b.style.display='block';a.style.backgroundImage=`url(${cfg.bgImg})`;}else{b.style.display='none';a.style.backgroundImage='none';}dock.style.color=cfg.theme==='frost'&&!cfg.bgImg?'#1c1c1e':'#fff';};
@@ -525,14 +543,14 @@ applyTheme();
 let activeTab='auto',step=detectStep(),sec=0;
 const stepNames={1:'যাচাইকরণ',2:'ব্যক্তিগত',3:'ছবি',4:'যোগাযোগ',5:'প্রোগ্রাম',6:'ব্যাংক',7:'যোগ্যতা',8:'সদস্য ফরম',9:'অর্থ ব্যবহার'};
 setInterval(()=>{sec++;timerEl.textContent=`⏱ ${String(Math.floor(sec/60)).padStart(2,'0')}:${String(sec%60).padStart(2,'0')}`;},1000);
-const stepBar=()=>'<div class="hym-grid9">'+[1,2,3,4,5,6,7,8,9].map(i=>`<button class="hym-chip ${step===i?'on':''}" data-step="${i}">${['১','২','৩','৪','৫','৬','৭','৮','৯'][i-1]}</button>`).join('')+'</div>';
+  const stepBar=()=>'<div class="hym-grid9">'+[1,2,3,4,5,6,7,8,9].map(i=>`<button class="hym-chip ${step===i?'on':''}" data-step="${i}">${['১','২','৩','৪','৫','৬','৭','৮','৯'][i-1]}</button>`).join('')+'</div>';
 const optsHtml=(arr,sel)=>arr.map(o=>`<option ${sel===o?'selected':''}>${o}</option>`).join('');
 const nameOpts=sel=>(cfg.parsedDocs||[]).map((d,i)=>`<option value="${i}" ${sel===i?'selected':''}>${d.bn||d.en||('সদস্য '+(i+1))}</option>`).join('');
 const memberCard=i=>{
   const c=cfg.memberConfigs[i]||{nameIdx:i,relation:i===0?'নিজ':'',gender:'',edu:'',occ:'',religion:'',lit:'',health:'',income:'',marital:''};
   const relList=REL.filter(x=>x!=='নিজ');
-  if(i===0)return `<div class="hym-card"><b>সদস্য ১ (আবেদনকারী)</b><label class="hym-lbl">নাম<select class="hym-sel" data-mc="0:nameIdx">${nameOpts(c.nameIdx)}</select></label><div class="hym-grid2"><label class="hym-lbl">শিক্ষা<select class="hym-sel" data-mc="0:edu">${optsHtml(EDU,c.edu)}</select></label><label class="hym-lbl">পেশা<select class="hym-sel" data-mc="0:occ">${optsHtml(OCC,c.occ)}</select></label></div><div class="hym-grid2"><label class="hym-lbl">লিঙ্গ<select class="hym-sel" data-mc="0:gender">${optsHtml(['নারী','পুরুষ'],c.gender)}</select></label><label class="hym-lbl">ধর্ম<select class="hym-sel" data-mc="0:religion">${optsHtml(RELIG,c.religion)}</select></label></div><div class="hym-grid2"><label class="hym-lbl">স্বাস্থ্য<select class="hym-sel" data-mc="0:health">${optsHtml(HEALTH,c.health)}</select></label><label class="hym-lbl">আয়<input class="hym-inp" data-mc="0:income" value="${c.income??''}"></label></div><div class="hym-grid2"><label class="hym-lbl">পড়তে/লিখতে<select class="hym-sel" data-mc="0:lit">${optsHtml(LIT,c.lit)}</select></label></div></div>`;
-  return `<div class="hym-card"><b>সদস্য ${en2bn(i+1)}</b><label class="hym-lbl">নাম<select class="hym-sel" data-mc="${i}:nameIdx">${nameOpts(c.nameIdx)}</select></label><div class="hym-grid2"><label class="hym-lbl">সম্পর্ক<select class="hym-sel" data-mc="${i}:relation">${optsHtml(relList,c.relation)}</select></label><label class="hym-lbl">লিঙ্গ<select class="hym-sel" data-mc="${i}:gender">${optsHtml(['নারী','পুরুষ'],c.gender||'')}</select></label></div><div class="hym-grid2"><label class="hym-lbl">শিক্ষা<select class="hym-sel" data-mc="${i}:edu">${optsHtml(EDU,c.edu)}</select></label><label class="hym-lbl">পেশা<select class="hym-sel" data-mc="${i}:occ">${optsHtml(OCC,c.occ)}</select></label></div><div class="hym-grid2"><label class="hym-lbl">স্বাস্থ্য<select class="hym-sel" data-mc="${i}:health">${optsHtml(HEALTH,c.health)}</select></label><label class="hym-lbl">আয়<input class="hym-inp" data-mc="${i}:income" value="${c.income||''}"></label></div><div class="hym-grid2"><label class="hym-lbl">পড়তে/লিখতে<select class="hym-sel" data-mc="${i}:lit">${optsHtml(LIT,c.lit)}</select></label></div></div>`;
+  if(i===0)return `<div class="hym-card"><b>সদস্য ১ (আবেদনকারী)</b><label class="hym-lbl">নাম<select class="hym-sel" data-mc="0:nameIdx">${nameOpts(c.nameIdx)}</select></label><div class="hym-grid2"><label class="hym-lbl">শিক্ষা<select class="hym-sel" data-mc="0:edu">${optsHtml(EDU,c.edu)}</select></label><label class="hym-lbl">পেশা<select class="hym-sel" data-mc="0:occ">${optsHtml(OCC,c.occ)}</select></label></div><div class="hym-grid2"><label class="hym-lbl">লিঙ্গ<select class="hym-sel" data-mc="0:gender">${optsHtml(['নারী','পুরুষ'],c.gender)}</select></label><label class="hym-lbl">ধর্ম<select class="hym-sel" data-mc="0:religion">${optsHtml(RELIG,c.religion)}</select></label></div><div class="hym-grid2"><label class="hym-lbl">স্বাস্থ্য<select class="hym-sel" data-mc="0:health">${optsHtml(HEALTH,c.health)}</select></label><label class="hym-lbl">আয়<input class="hym-inp" data-mc="0:income" value="${c.income??''}"></label></div><div class="hym-grid2"><label class="hym-lbl">পড়তে/লিখতে<select class="hym-sel" data-mc="0:lit">${optsHtml(LIT,c.lit)}</select></label></div></div>`;
+  return `<div class="hym-card"><b>সদস্য ${en2bn(i+1)}</b><label class="hym-lbl">নাম<select class="hym-sel" data-mc="${i}:nameIdx">${nameOpts(c.nameIdx)}</select></label><div class="hym-grid2"><label class="hym-lbl">সম্পর্ক<select class="hym-sel" data-mc="${i}:relation">${optsHtml(relList,c.relation)}</select></label><label class="hym-lbl">লিঙ্গ<select class="hym-sel" data-mc="${i}:gender">${optsHtml(['নারী','পুরুষ'],c.gender||'')}</select></label></div><div class="hym-grid2"><label class="hym-lbl">শিক্ষা<select class="hym-sel" data-mc="${i}:edu">${optsHtml(EDU,c.edu)}</select></label><label class="hym-lbl">পেশা<select class="hym-sel" data-mc="${i}:occ">${optsHtml(OCC,c.occ)}</select></label></div><div class="hym-grid2"><label class="hym-lbl">স্বাস্থ্য<select class="hym-sel" data-mc="${i}:health">${optsHtml(HEALTH,c.health)}</select></label><label class="hym-lbl">আয়<input class="hym-inp" data-mc="${i}:income" value="${c.income||''}"></label></div><div class="hym-grid2"><label class="hym-lbl">পড়তে/লিখতে<select class="hym-sel" data-mc="${i}:lit">${optsHtml(LIT,c.lit)}</select></label></div></div>`;
 };
 const renderSmart=()=>{
   const docs=cfg.parsedDocs||[];
@@ -542,13 +560,13 @@ const renderSmart=()=>{
     for(let i=0;i<docs.length;i++)cards+=memberCard(i);
     cards+='<button class="hym-btn green" id="hym-confirm-family">✅ কনফার্ম ও ধাপ ৮-এ অটোফিল</button>';
   }
-  return `<div class="hym-card"><div style="display:flex;justify-content:space-between;align-items:center"><b>🧠 স্মার্ট ফ্যামিলি স্ক্যান ডায়ালগ</b><button class="hym-btn soft" id="hym-copy-ai" style="width:auto">AI Prompt কপি</button></div><label class="hym-lbl">OCR/AI আউটপুট পেস্ট করুন:<textarea id="hym-ocr-ta" class="hym-ta" rows="3" placeholder="[MEMBER-1]...[/MEMBER-1]">${cfg.ocrInput||''}</textarea></label><button class="hym-btn blue" id="hym-submit-ocr">📥 সাবমিট (সদস্য কার্ড তৈরি করুন)</button></div>${cards}`;
+  return `<div class="hym-card"><div style="display:flex;justify-content:space-between;align-items:center"><b>🧠 স্মার্ট ফ্যামিলি স্ক্যান ডায়ালগ</b><button class="hym-btn soft" id="hym-copy-ai" style="width:auto">AI Prompt কপি</button></div><label class="hym-lbl">OCR/AI আউটপুট পেস্ট করুন:<textarea id="hym-ocr-ta" class="hym-ta" rows="3" placeholder="[MEMBER-1]...[/MEMBER-1]">${cfg.ocrInput||''}</textarea></label><button class="hym-btn blue" id="hym-submit-ocr">📥 সাবমিট (সদস্য কার্ড তৈরি করুন)</button></div>${cards}`;
 };
-const renderLinked=()=>`<div class="hym-card"><b>🔗 সব ধাপের লিংকড কনফিগারেশন</b><div class="hym-grid2"><label class="hym-lbl">খানাপ্রধানের ফোন<input class="hym-inp" data-cfg="mobile" value="${cfg.mobile}"></label><label class="hym-lbl">বাড়ির ঠিকানা<input class="hym-inp" data-cfg="addr" value="${cfg.addr}"></label></div><div class="hym-grid2"><label class="hym-lbl">ওয়ার্ড<select class="hym-sel" data-cfg="ward">${[1,2,3,4,5,6,7,8,9].map(i=>{const v=`ওয়ার্ড নং ০${i}`;return `<option ${cfg.ward===v?'selected':''}>${v}</option>`;}).join('')}</select></label><label class="hym-lbl">পোস্ট কোড<input class="hym-inp" data-cfg="post" value="${cfg.post}"></label></div><div class="hym-grid2"><label class="hym-lbl">পুরুষ সদস্য<input class="hym-inp" data-cfg="maleCount" value="${cfg.maleCount}"></label><label class="hym-lbl">নারী সদস্য<input class="hym-inp" data-cfg="femaleCount" value="${cfg.femaleCount}"></label></div><div class="hym-grid3"><label class="hym-lbl">মোট সদস্য<input class="hym-inp" data-cfg="totalMembers" value="${cfg.totalMembers}"></label><label class="hym-lbl">&lt;১৮<input class="hym-inp" data-cfg="childUnder18" value="${cfg.childUnder18}"></label><label class="hym-lbl">রুম<input class="hym-inp" data-cfg="roomCount" value="${cfg.roomCount}"></label></div><div class="hym-grid2"><label class="hym-lbl">খানাপ্রধান শিক্ষা<input class="hym-inp" data-cfg="headEdu" value="${cfg.headEdu}"></label><label class="hym-lbl">স্বামীর শিক্ষা<input class="hym-inp" data-cfg="spouseEdu" value="${cfg.spouseEdu}"></label></div><div class="hym-grid3"><button class="hym-btn soft ${cfg.floor==='ঢালাই'?'on':''}" data-floor="ঢালাই">ঢালাই</button><button class="hym-btn soft ${cfg.floor==='মাটি'?'on':''}" data-floor="মাটি">মাটি</button><button class="hym-btn soft ${cfg.floor==='উভয়'?'on':''}" data-floor="উভয়">উভয়</button></div><div class="hym-grid2"><label class="hym-lbl">মোবাইল ব্যাংকিং<select class="hym-sel" data-cfg="mfs">${['কোন হিসাব খোলা নাই','বিকাশ','নগদ','রকেট','উপায়','এমক্যাশ'].map(o=>`<option ${cfg.mfs===o?'selected':''}>${o}</option>`).join('')}</select></label><label class="hym-lbl">ব্যাংক শাখা<input class="hym-inp" data-cfg="branch" value="${cfg.branch}"></label></div><button class="hym-btn green" id="apply-linked">🔄 কনফিগারেশন প্রয়োগ করুন</button></div>`;
-const renderStepButtons=()=>`<div class="hym-card"><b>🎯 ধাপ অনুযায়ী আলাদা অটোফিল</b><div class="hym-grid3">${[1,2,3,4,5,6,7,8,9].map(i=>`<button class="hym-btn ${i===3?'soft':'blue'}" data-fill-step="${i}">ধাপ ${['১','২','৩','৪','৫','৬','৭','৮','৯'][i-1]} ${i===3?'(ম্যানুয়াল)':'ফিল'}</button>`).join('')}</div></div>`;
-const renderAuto=()=>`${stepBar()}${renderStepButtons()}${renderSmart()}${renderLinked()}<div class="hym-card"><div style="display:flex;justify-content:space-between;align-items:center"><b>⚡ বর্তমান ধাপ: ${stepNames[step]||''}</b><button class="hym-btn soft ${cfg.autoSync?'on':''}" id="toggle-sync" style="width:auto">${cfg.autoSync?'অটো-সিঙ্ক: ON':'অটো-সিঙ্ক: OFF'}</button></div><button class="hym-btn" id="fill-current">⚡ এই ধাপ ফিল করুন</button>${step===8?'<button class="hym-btn green" id="fill-members-direct">🟢 সব সদস্য কার্ডে অটোফিল করুন</button>':''}<div class="hym-grid2" style="margin-top:4px"><button class="hym-btn soft" id="hym-clear-box" style="background:rgba(255,149,0,.35)">🧹 উইজার্ড বক্স ক্লিয়ার</button><button class="hym-btn red" id="hym-close-btn">✕ এপ ক্লোজ</button></div></div>`;
-const renderGen=()=>`<div class="hym-card"><b>🎨 গ্লাস থিম ও ব্লার ছবি</b><div class="hym-grid2"><button class="hym-btn soft ${cfg.theme==='sunset'?'on':''}" data-theme="sunset">Glassy Sunset</button><button class="hym-btn soft ${cfg.theme==='violet'?'on':''}" data-theme="violet">Glassy Violet</button><button class="hym-btn soft ${cfg.theme==='carbon'?'on':''}" data-theme="carbon">Carbon Glass</button><button class="hym-btn soft ${cfg.theme==='frost'?'on':''}" data-theme="frost">Frost Light</button></div><label class="hym-lbl">🖼️ ব্লার ব্যাকগ্রাউন্ড ছবি:<input type="file" id="hym-bg-file" accept="image/*" class="hym-inp" style="padding:4px"></label>${cfg.bgImg?'<button class="hym-btn soft" id="hym-bg-clear">ব্যাকগ্রাউন্ড ছবি মুছুন</button>':''}<label class="hym-lbl">বিভাগ<input class="hym-inp" data-cfg="div" value="${cfg.div}"></label><label class="hym-lbl">জেলা<input class="hym-inp" data-cfg="dist" value="${cfg.dist}"></label><label class="hym-lbl">উপজেলা<input class="hym-inp" data-cfg="upazila" value="${cfg.upazila}"></label><label class="hym-lbl">পৌরসভা<input class="hym-inp" data-cfg="pourashava" value="${cfg.pourashava}"></label><label class="hym-lbl">ব্যাংক শাখা<input class="hym-inp" data-cfg="branch" value="${cfg.branch}"></label><button class="hym-btn green" id="save-cfg">সেট করুন</button><div class="hym-grid2" style="margin-top:4px"><button class="hym-btn soft" id="hym-clear-box2" style="background:rgba(255,149,0,.35)">🧹 উইজার্ড বক্স ক্লিয়ার</button><button class="hym-btn red" id="hym-close-btn2">✕ এপ ক্লোজ</button></div></div>`;
-  const clearBox=()=>{const keep={theme:cfg.theme,bgImg:cfg.bgImg};cfg={...DEF,...keep};save();render();status.textContent='🧹 সব ফর্ম-ডেটা মুছে ফেলা হয়েছে';};
+const renderLinked=()=>`<div class="hym-card"><b>🔗 সব ধাপের লিংকড কনফিগারেশন</b><div class="hym-grid2"><label class="hym-lbl">খানাপ্রধানের ফোন<input class="hym-inp" data-cfg="mobile" value="${cfg.mobile}"></label><label class="hym-lbl">বাড়ির ঠিকানা<input class="hym-inp" data-cfg="addr" value="${cfg.addr}"></label></div><div class="hym-grid2"><label class="hym-lbl">ওয়ার্ড<select class="hym-sel" data-cfg="ward">${[1,2,3,4,5,6,7,8,9].map(i=>{const v=`ওয়ার্ড নং ০${i}`;return `<option ${cfg.ward===v?'selected':''}>${v}</option>`;}).join('')}</select></label><label class="hym-lbl">পোস্ট কোড<input class="hym-inp" data-cfg="post" value="${cfg.post}"></label></div><div class="hym-grid2"><label class="hym-lbl">পুরুষ সদস্য<input class="hym-inp" data-cfg="maleCount" value="${cfg.maleCount}"></label><label class="hym-lbl">নারী সদস্য<input class="hym-inp" data-cfg="femaleCount" value="${cfg.femaleCount}"></label></div><div class="hym-grid3"><label class="hym-lbl">মোট সদস্য<input class="hym-inp" data-cfg="totalMembers" value="${cfg.totalMembers}"></label><label class="hym-lbl">&lt;১৮<input class="hym-inp" data-cfg="childUnder18" value="${cfg.childUnder18}"></label><label class="hym-lbl">রুম<input class="hym-inp" data-cfg="roomCount" value="${cfg.roomCount}"></label></div><div class="hym-grid2"><label class="hym-lbl">খানাপ্রধান শিক্ষা<input class="hym-inp" data-cfg="headEdu" value="${cfg.headEdu}"></label><label class="hym-lbl">স্বামীর শিক্ষা<input class="hym-inp" data-cfg="spouseEdu" value="${cfg.spouseEdu}"></label></div><div class="hym-grid3"><button class="hym-btn soft ${cfg.floor==='ঢালাই'?'on':''}" data-floor="ঢালাই">ঢালাই</button><button class="hym-btn soft ${cfg.floor==='মাটি'?'on':''}" data-floor="মাটি">মাটি</button><button class="hym-btn soft ${cfg.floor==='উভয়'?'on':''}" data-floor="উভয়">উভয়</button></div><div class="hym-grid2"><label class="hym-lbl">মোবাইল ব্যাংকিং<select class="hym-sel" data-cfg="mfs">${['কোন হিসাব খোলা নাই','বিকাশ','নগদ','রকেট','উপায়','এমক্যাশ'].map(o=>`<option ${cfg.mfs===o?'selected':''}>${o}</option>`).join('')}</select></label><label class="hym-lbl">ব্যাংক শাখা<input class="hym-inp" data-cfg="branch" value="${cfg.branch}"></label></div><button class="hym-btn green" id="apply-linked">🔄 কনফিগারেশন প্রয়োগ করুন</button></div>`;
+const renderStepButtons=()=>`<div class="hym-card"><b>🎯 ধাপ অনুযায়ী আলাদা অটোফিল</b><div class="hym-grid3">${[1,2,3,4,5,6,7,8,9].map(i=>`<button class="hym-btn ${i===3?'soft':'blue'}" data-fill-step="${i}">ধাপ ${['১','২','৩','৪','৫','৬','৭','৮','৯'][i-1]} ${i===3?'(ম্যানুয়াল)':'ফিল'}</button>`).join('')}</div></div>`;
+const renderAuto=()=>`${stepBar()}${renderStepButtons()}${renderSmart()}${renderLinked()}<div class="hym-card"><div style="display:flex;justify-content:space-between;align-items:center"><b>⚡ বর্তমান ধাপ: ${stepNames[step]||''}</b><button class="hym-btn soft ${cfg.autoSync?'on':''}" id="toggle-sync" style="width:auto">${cfg.autoSync?'অটো-সিঙ্ক: ON':'অটো-সিঙ্ক: OFF'}</button></div><button class="hym-btn" id="fill-current">⚡ এই ধাপ ফিল করুন</button>${step===8?'<button class="hym-btn green" id="fill-members-direct">🟢 সব সদস্য কার্ডে অটোফিল করুন</button>':''}<div class="hym-grid2" style="margin-top:4px"><button class="hym-btn soft" id="hym-clear-box" style="background:rgba(255,149,0,.35)">🧹 উইজার্ড বক্স ক্লিয়ার</button><button class="hym-btn red" id="hym-close-btn">✕ এপ ক্লোজ</button></div></div>`;
+const renderGen=()=>`<div class="hym-card"><b>🎨 গ্লাস থিম ও ব্লার ছবি</b><div class="hym-grid2"><button class="hym-btn soft ${cfg.theme==='sunset'?'on':''}" data-theme="sunset">Glassy Sunset</button><button class="hym-btn soft ${cfg.theme==='violet'?'on':''}" data-theme="violet">Glassy Violet</button><button class="hym-btn soft ${cfg.theme==='carbon'?'on':''}" data-theme="carbon">Carbon Glass</button><button class="hym-btn soft ${cfg.theme==='frost'?'on':''}" data-theme="frost">Frost Light</button></div><label class="hym-lbl">🖼️ ব্লার ব্যাকগ্রাউন্ড ছবি:<input type="file" id="hym-bg-file" accept="image/*" class="hym-inp" style="padding:4px"></label>${cfg.bgImg?'<button class="hym-btn soft" id="hym-bg-clear">ব্যাকগ্রাউন্ড ছবি মুছুন</button>':''}<label class="hym-lbl">বিভাগ<input class="hym-inp" data-cfg="div" value="${cfg.div}"></label><label class="hym-lbl">জেলা<input class="hym-inp" data-cfg="dist" value="${cfg.dist}"></label><label class="hym-lbl">উপজেলা<input class="hym-inp" data-cfg="upazila" value="${cfg.upazila}"></label><label class="hym-lbl">পৌরসভা<input class="hym-inp" data-cfg="pourashava" value="${cfg.pourashava}"></label><label class="hym-lbl">ব্যাংক শাখা<input class="hym-inp" data-cfg="branch" value="${cfg.branch}"></label><button class="hym-btn green" id="save-cfg">সেট করুন</button><div class="hym-grid2" style="margin-top:4px"><button class="hym-btn soft" id="hym-clear-box2" style="background:rgba(255,149,0,.35)">🧹 উইজার্ড বক্স ক্লিয়ার</button><button class="hym-btn red" id="hym-close-btn2">✕ এপ ক্লোজ</button></div></div>`;
+const clearBox=()=>{const keep={theme:cfg.theme,bgImg:cfg.bgImg};cfg={...DEF,...keep};save();render();status.textContent='🧹 সব ফর্ম-ডেটা মুছে ফেলা হয়েছে';};
 const bind=()=>{
   body.querySelectorAll('[data-step]').forEach(b=>b.onclick=()=>{cfg.manualStep=+b.dataset.step;step=cfg.manualStep;save();render();});
   body.querySelectorAll('[data-floor]').forEach(b=>b.onclick=()=>{cfg.floor=b.dataset.floor;save();render();});
@@ -557,8 +575,7 @@ const bind=()=>{
     const n=+b.dataset.fillStep;
     if(n===3){status.textContent='ধাপ ৩ ম্যানুয়াল (ছবি/স্বাক্ষর)';return;}
     status.textContent=`⏳ ধাপ ${n} ফিল হচ্ছে...`;
-    await fillByNum(n);
-    status.textContent=`ধাপ ${n} প্রক্রিয়া শেষ; ফিল্ডগুলো যাচাই করুন`;
+    try{await fillByNum(n);status.textContent=`ধাপ ${n} প্রক্রিয়া শেষ; ফিল্ডগুলো যাচাই করুন`;}catch(e){status.textContent='ত্রুটি: '+e.message;}
   });
   const bg=body.querySelector('#hym-bg-file');
   if(bg)bg.onchange=e=>{const f=e.target.files&&e.target.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{const img=new Image();img.onload=()=>{const cv=document.createElement('canvas'),mw=600,sc=Math.min(1,mw/img.width);cv.width=Math.round(img.width*sc);cv.height=Math.round(img.height*sc);cv.getContext('2d').drawImage(img,0,0,cv.width,cv.height);cfg.bgImg=cv.toDataURL('image/jpeg',.72);save();applyTheme();render();};img.src=r.result;};r.readAsDataURL(f);};
@@ -570,11 +587,7 @@ const bind=()=>{
     if(ta)cfg.ocrInput=ta.value;
     const docs=parseAll(cfg.ocrInput);
     cfg.parsedDocs=docs;
-    cfg.memberConfigs=docs.map((d,i)=>{
-      const age=calcAge(d.dob);
-      const rel=i===0?'নিজ':'';
-      return{nameIdx:i,relation:rel,gender:d.gender||'',edu:'',occ:'',religion:'',lit:'',health:'',income:'',marital:'',stu:''};
-    });
+    cfg.memberConfigs=docs.map((d,i)=>({nameIdx:i,relation:i===0?'নিজ':'',gender:d.gender||'',edu:'',occ:'',religion:'',lit:'',health:'',income:'',marital:'',stu:''}));
     rebuild();save();render();
     status.textContent=`✅ ${docs.length} জন সদস্য তৈরি হয়েছে`;
   };
@@ -586,13 +599,27 @@ const bind=()=>{
   const cf=body.querySelector('#hym-confirm-family');
   if(cf)cf.onclick=async()=>{
     rebuild();render();
-    if(detectStep()===8){status.textContent='⏳ সদস্য কার্ডে ফিল হচ্ছে...';const c=await fillAllMembers();status.textContent=`${c}টি ফিল্ড বসানো হয়েছে; বাকি ফিল্ড যাচাই করুন`;}
-    else status.textContent='✅ সদস্য ডেটা প্রস্তুত (ধাপ ৮-এ গিয়ে ফিল করুন)';
+    if(detectStep()===8){status.textContent='⏳ সদস্য কার্ডে ফিল হচ্ছে...';const c=await fillAllMembers();status.textContent=`${c}টি ফিল্ড বসানো হয়েছে; বাকি ফিল্ড যাচাই করুন`;}
+    else status.textContent='✅ সদস্য ডেটা প্রস্তুত (ধাপ ৮-এ গিয়ে ফিল করুন)';
   };
   const al=body.querySelector('#apply-linked');if(al)al.onclick=()=>{save();rebuild();render();status.textContent='✅ সব ধাপের কনফিগ লিংক হয়েছে';};
-  const ts=body.querySelector('#toggle-sync');if(ts)ts.onclick=()=>{cfg.autoSync=!cfg.autoSync;save();render();status.textContent=cfg.autoSync?'অটো-সিঙ্ক চালু':'অটো-সিঙ্ক বন্ধ';};
-  const fc=body.querySelector('#fill-current');if(fc)fc.onclick=async()=>{status.textContent='⏳ ফিল হচ্ছে...';await fillCurrent();status.textContent=`ধাপ ${step} প্রক্রিয়া শেষ; ফিল্ডগুলো যাচাই করুন`;};
-  const fm=body.querySelector('#fill-members-direct');if(fm)fm.onclick=async()=>{status.textContent='⏳ সব সদস্য কার্ডে ফিল হচ্ছে...';const c=await fillAllMembers();status.textContent=`${c}টি ফিল্ড বসানো হয়েছে; বাকি ফিল্ড যাচাই করুন`;};
+  const ts=body.querySelector('#toggle-sync');
+  if(ts)ts.onclick=async()=>{
+    cfg.autoSync=!cfg.autoSync;save();render();
+    status.textContent=cfg.autoSync?'অটো-সিঙ্ক চালু':'অটো-সিঙ্ক বন্ধ';
+    if(cfg.autoSync){
+      status.textContent='⏳ অটো-সিঙ্ক ON — এখনই ফিল করছি...';
+      try{await fillCurrent();status.textContent='✅ অটো-সিঙ্ক ON + ফিল সম্পন্ন';}catch(e){status.textContent='ত্রুটি: '+e.message;}
+    }
+  };
+  const fc=body.querySelector('#fill-current');
+  if(fc)fc.onclick=async()=>{
+    status.textContent='⏳ ফিল হচ্ছে...';
+    try{await fillCurrent();status.textContent=`ধাপ ${step} প্রক্রিয়া শেষ; ফিল্ডগুলো যাচাই করুন`;}
+    catch(e){status.textContent='ত্রুটি: '+e.message;}
+  };
+  const fm=body.querySelector('#fill-members-direct');
+  if(fm)fm.onclick=async()=>{status.textContent='⏳ সব সদস্য কার্ডে ফিল হচ্ছে...';const c=await fillAllMembers();status.textContent=`${c}টি ফিল্ড বসানো হয়েছে; বাকি ফিল্ড যাচাই করুন`;};
   const c1=body.querySelector('#hym-clear-box');if(c1)c1.onclick=clearBox;
   const c2=body.querySelector('#hym-clear-box2');if(c2)c2.onclick=clearBox;
   const x1=body.querySelector('#hym-close-btn');if(x1)x1.onclick=()=>{dock.style.display='none';};
@@ -602,6 +629,15 @@ const bind=()=>{
 };
 const render=()=>{title.textContent=`AL MUHID FINAL v2.3 · ধাপ ${['১','২','৩','৪','৫','৬','৭','৮','৯'][step-1]||step} · ${stepNames[step]||''}`;body.innerHTML=activeTab==='auto'?renderAuto():renderGen();bind();};
 let last=step,busy=false;
+if(cfg.autoSync){
+  setTimeout(async()=>{
+    if(busy)return;
+    busy=true;
+    status.textContent='⚡ প্রাথমিক অটোফিল...';
+    try{await fillCurrent();status.textContent='প্রাথমিক অটোফিল শেষ — ফিল্ড যাচাই করুন';}catch(e){status.textContent='ত্রুটি: '+e.message;}
+    busy=false;
+  }, 2000);
+}
 window.__AL_MUHID_FC_TIMER=setInterval(async()=>{
   const d=detectStep();
   if(d!==last){
@@ -610,7 +646,7 @@ window.__AL_MUHID_FC_TIMER=setInterval(async()=>{
     if(cfg.autoSync&&d!==3&&!busy){
       busy=true;status.textContent=`⚡ ধাপ ${step} অটো-ফিল হচ্ছে...`;
       await wait(600);
-      try{await fillCurrent();status.textContent=`ধাপ ${step} অটো-ফিল চেষ্টা শেষ; ফিল্ডগুলো যাচাই করুন`;}catch{}
+      try{await fillCurrent();status.textContent=`ধাপ ${step} অটো-ফিল শেষ — ফিল্ড যাচাই করুন`;}catch(e){status.textContent='ত্রুটি: '+e.message;}
       busy=false;
     }
   }
@@ -633,5 +669,16 @@ const dd=e=>{if(!drag)return;const x=e.touches?e.touches[0].clientX:e.clientX,y=
 dock.addEventListener('mousedown',sd);document.addEventListener('mousemove',dd);document.addEventListener('mouseup',()=>drag=0);
 dock.addEventListener('touchstart',sd,{passive:true});document.addEventListener('touchmove',dd,{passive:true});document.addEventListener('touchend',()=>drag=0);
 render();
+window.__AL_MUHID_DEBUG=()=>{
+  console.log('=== AL MUHID DEBUG ===');
+  console.log('cfg:',cfg);
+  console.log('detectedStep:',detectStep());
+  console.log('memberCards found:',getMemberCards().length);
+  console.log('parsedDocs:',cfg.parsedDocs.length);
+  console.log('memberConfigs:',cfg.memberConfigs.length);
+  console.log('members:',cfg.members);
+  const sel=document.querySelectorAll('[role="combobox"]').length;
+  console.log('portal combobox count:',sel);
+  return 'DEBUG info printed to console';
+};
 })();
-

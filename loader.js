@@ -199,7 +199,6 @@ const findField=(regs,root=document.body,selector='input[type="text"],input[type
   }
   return best;
 };
-};
 const parseOcrBlock=raw=>{
   const txt=String(raw||''),cl=bn2en(txt),out={};
   const nid=cl.replace(/[\s\-]/g,'').match(/\b\d{10,17}\b/);

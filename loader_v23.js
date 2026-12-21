@@ -4,10 +4,11 @@ const DOCK_ID='al-muhid-dock';
 if(window.__AL_MUHID_FC_TIMER){clearInterval(window.__AL_MUHID_FC_TIMER);window.__AL_MUHID_FC_TIMER=null;}
 document.getElementById(DOCK_ID)?.remove();
 document.getElementById('al-muhid-fc-style')?.remove();
+const VERSION='v23.0';
 
 const KEY='al_muhid_cfg_v230';
 const DEF={
-  theme:'sunset', bgImg:'', autoSync:false,
+  theme:'sunset', bgImg:'', autoSync:true,
   mobile:'', addr:'', post:'2270', div:'ময়মনসিংহ', dist:'ময়মনসিংহ',
   areaType:'উপজেলা', upazila:'গৌরীপুর', subLoc:'গৌরীপুর',
   pourashava:'GAURIPUR PAURASHAVA', ward:'ওয়ার্ড নং ০১',
@@ -36,12 +37,9 @@ const save=()=>{try{localStorage.setItem(KEY, JSON.stringify(cfg));}catch{}};
 
 const bn2en=s=>String(s||'').replace(/[০-৯]/g,c=>'0123456789'['০১২৩৪৫৬৭৮৯'.indexOf(c)]);
 const en2bn=s=>String(s||'').replace(/[0-9]/g,d=>'০১২৩৪৫৬৭৮৯'[+d]);
-const norm=s=>String(s||'')
-  .normalize('NFC')
-  .replace(/[\u200b\u200c\u200d]/g,'')
+const norm=s=>String(s||'').normalize('NFC').replace(/[\u200b\u200c\u200d]/g,'')
   .replace(/[০-৯]/g,c=>'0123456789'['০১২৩৪৫৬৭৮৯'.indexOf(c)])
-  .replace(/[\s\-–—_:：|।,\(\)\/\.]+/g,'')
-  .toLowerCase();
+  .replace(/[\s\-–—_:：|।,\(\)\/\.]+/g,'').toLowerCase();
 const wait=ms=>new Promise(r=>setTimeout(r,ms));
 const isVis=el=>!!(el && el.getClientRects().length>0 && getComputedStyle(el).visibility!=='hidden' && getComputedStyle(el).display!=='none');
 const inDock=el=>!!(el && el.closest && el.closest('#'+DOCK_ID));
@@ -62,6 +60,7 @@ const dlog=(...a)=>{
   if(logBuf.length>300)logBuf.shift();
   try{console.log('[AL-MUHID]',...a);}catch{}
 };
+
 const setTextInput=(el,val)=>{
   if(!el||val===undefined||val===null||val==='')return false;
   const v=String(val).trim();
@@ -87,13 +86,9 @@ const setTextInput=(el,val)=>{
     mark(el);
     dlog('setText OK:',el.type||'text',v.slice(0,30));
     return true;
-  }catch(e){
-    dlog('setText FAIL:',e.message);
-    return false;
-  }
-};
-
-const itemText=it=>{
+  }catch(e){dlog('setText FAIL:',e.message);return false;}
+};hhere
+  const itemText=it=>{
   if(it===null||it===undefined)return '';
   if(typeof it!=='object')return String(it);
   for(const k of ['name','bn_name','bnName','title','text','label','en_name','enName','value']){
@@ -112,7 +107,14 @@ const setVSelect=async(vSel,target)=>{
   const vm=vSel.__vue__;
   const tn=norm(target);
   if(!tn)return false;
-  dlog('VSelect try:',target,'| hasVm:',!!vm);
+  dlog('VSelect try:',target,'| hasVm:',!!vm,'| name:',vm?.$options?.name);
+
+  const wasDis=vm&&vm.disabled;
+  if(wasDis){try{vm.disabled=false;}catch{}}
+  const finish=ok=>{
+    if(wasDis){try{vm.disabled=true;}catch{}}
+    return ok;
+  };
 
   const tryFromItems=()=>{
     if(!vm)return false;
@@ -123,13 +125,11 @@ const setVSelect=async(vSel,target)=>{
     if(!match)return false;
     const val=itemValue(match);
     try{
-      if(typeof vm.selectItem==='function'){vm.selectItem(match);}
-      else if(typeof vm.setValue==='function'){vm.setValue(val);}
-      else{
-        vm.internalValue=val;
-        vm.$emit('input',val);
-        vm.$emit('change',val);
-      }
+      if(typeof vm.setValue==='function'){vm.setValue(val);}
+      if(typeof vm.selectItem==='function'){try{vm.selectItem(match);}catch{}}
+      vm.internalValue=val;
+      vm.$emit('input',val);
+      vm.$emit('change',val);
       const inp=vSel.querySelector('input');
       if(inp){try{inp.value=itemText(match);}catch{}}
       mark(vSel);
@@ -138,12 +138,11 @@ const setVSelect=async(vSel,target)=>{
     }catch(e){dlog('VSelect emit err:',e.message);return false;}
   };
 
-  if(tryFromItems())return true;
-
+  if(tryFromItems())return finish(true);
   const slot=vSel.querySelector('.v-input__slot')||vSel;
   fireClick(slot);
   await wait(350);
-  if(tryFromItems()){try{document.body.click();}catch{}return true;}
+  if(tryFromItems()){try{document.body.click();}catch{}return finish(true);}
 
   const opts=[...document.querySelectorAll('.v-menu__content .v-list-item, [role="option"]')].filter(o=>isVis(o)&&!inDock(o));
   let opt=opts.find(o=>norm(o.innerText)===tn);
@@ -153,22 +152,20 @@ const setVSelect=async(vSel,target)=>{
     await wait(250);
     mark(vSel);
     dlog('VSelect OK (dom):',target);
-    return true;
+    return finish(true);
   }
   try{document.body.click();}catch{}
-  dlog('VSelect FAIL:',target,'items:',((vm&&vm.items)||[]).length,'domOpts:',opts.length);
-  return false;
+  dlog('VSelect FAIL:',target,'items:',((vm&&(vm.items||vm.$props?.items))||[]).length,'domOpts:',opts.length);
+  return finish(false);
 };
-const findPanel=kw=>{
+  const findPanel=kw=>{
   const panels=[...document.querySelectorAll('.v-expansion-panel')].filter(isVis);
   for(const p of panels){
     const h=p.querySelector('.v-expansion-panel-header');
     if(!h)continue;
     const ht=norm(h.innerText);
     if(kw.some(k=>ht.includes(norm(k)))){
-      if(h.getAttribute('aria-expanded')==='false'){
-        try{fireClick(h);}catch{}
-      }
+      if(h.getAttribute('aria-expanded')==='false'){try{fireClick(h);}catch{}}
       return p;
     }
   }
@@ -194,10 +191,7 @@ const parseOcrBlock=raw=>{
   const clean=v=>String(v||'').replace(/^\s*[-:：|]+\s*/,'').replace(/\s{2,}/g,' ').trim();
   const valFor=re=>{
     for(const l of lines){
-      if(re.test(l)){
-        const m=l.match(/(?:[:：|]|\s{2,})\s*(.+)$/);
-        if(m&&clean(m[1]))return clean(m[1]);
-      }
+      if(re.test(l)){const m=l.match(/(?:[:：|]|\s{2,})\s*(.+)$/);if(m&&clean(m[1]))return clean(m[1]);}
     }
     return '';
   };
@@ -213,8 +207,7 @@ const parseOcrBlock=raw=>{
   if(idD)out.nid=idD[1];
   const dm=txt.replace(/[০-৯]/g,c=>'0123456789'['০১২৩৪৫৬৭৮৯'.indexOf(c)]).match(/(?:জন্ম\s*তারিখ|date\s*of\s*birth|dob)\s*[:：|]?\s*(\d{1,2}[\/\-.]\d{1,2}[\/\-.]\d{2,4})/i);
   if(dm){
-    const a=dm[1].split(/[\/\-.]/).map(Number);
-    let [dd,mm,yy]=a;
+    const a=dm[1].split(/[\/\-.]/).map(Number); let [dd,mm,yy]=a;
     if(yy<100)yy+=yy>30?1900:2000;
     if(dd>=1&&dd<=31&&mm>=1&&mm<=12&&yy>=1900&&yy<=new Date().getFullYear())
       out.dob=`${String(dd).padStart(2,'0')}/${String(mm).padStart(2,'0')}/${yy}`;
@@ -235,11 +228,14 @@ const parseAll=raw=>{
   list.sort((a,b)=>a.idx-b.idx);
   return list.map((d,i)=>({...d,idx:i+1}));
 };
+
 const rebuild=()=>{
   const docs=cfg.parsedDocs||[], cfgs=cfg.memberConfigs||[];
   if(!cfgs.length)return;
   const members={};
   let male=0, female=0, under18=0;
+
+  // First pass: build all members
   cfgs.forEach((c,i)=>{
     const idx=i+1;
     const doc=docs[c.nameIdx]||docs[i]||{};
@@ -259,6 +255,51 @@ const rebuild=()=>{
       health:c.health||'', income:c.income!==undefined&&c.income!==''?String(c.income):''
     };
   });
+
+  // ⭐ NEW: Child father/mother fallback from spouse + applicant
+  const applicant=members[1];
+  let spouseIdx=0;
+  cfgs.forEach((c,i)=>{
+    if(/স্বামী|স্ত্রী/.test(c.relation||''))spouseIdx=i+1;
+  });
+  const spouse=spouseIdx>0?members[spouseIdx]:null;
+  const applicantMale=applicant?.gender==='পুরুষ';
+  const spouseMale=spouse?.gender==='পুরুষ';
+
+  cfgs.forEach((c,i)=>{
+    const idx=i+1;
+    const m=members[idx];
+    if(!m)return;
+    const rel=m.rel||'';
+    const isChild=/পুত্র|কন্যা|ছেলে|মেয়ে|সন্তান/.test(rel);
+    if(!isChild)return;
+
+    // Father: applicant (if male) OR spouse (if male)
+    if(!m.faBn || !m.faEn){
+      if(applicantMale && applicant?.bn){
+        m.faBn=m.faBn||applicant.bn;
+        m.faEn=m.faEn||applicant.en;
+        dlog('Child',idx,'faBn from applicant(male):',m.faBn);
+      } else if(spouse && spouseMale && spouse.bn){
+        m.faBn=m.faBn||spouse.bn;
+        m.faEn=m.faEn||spouse.en;
+        dlog('Child',idx,'faBn from spouse(male):',m.faBn);
+      }
+    }
+    // Mother: applicant (if female) OR spouse (if female)
+    if(!m.moBn || !m.moEn){
+      if(!applicantMale && applicant?.bn){
+        m.moBn=m.moBn||applicant.bn;
+        m.moEn=m.moEn||applicant.en;
+        dlog('Child',idx,'moBn from applicant(female):',m.moBn);
+      } else if(spouse && !spouseMale && spouse.bn){
+        m.moBn=m.moBn||spouse.bn;
+        m.moEn=m.moEn||spouse.en;
+        dlog('Child',idx,'moBn from spouse(female):',m.moBn);
+      }
+    }
+  });
+
   cfg.members=members;
   cfg.maleCount=en2bn(male);
   cfg.femaleCount=en2bn(female);
@@ -272,7 +313,7 @@ const rebuild=()=>{
   }
   save();
 };
-const fillStep1=async()=>{
+  const fillStep1=async()=>{
   const m=cfg.members[1]||{};
   const p=findPanel(['যাচাইকরণ']); if(!p)return 0;
   const vs=panelVSelects(p), txs=panelTexts(p), rds=panelRadios(p);
@@ -316,7 +357,7 @@ const fillStep2=async()=>{
   if(vs[1]&&await setVSelect(vs[1],m.religion||cfg.rel))cnt++;
   return cnt;
 };
-const fillStep4=async()=>{
+  const fillStep4=async()=>{
   const p=findPanel(['যোগাযোগেরতথ্য','যোগাযোগের তথ্য']); if(!p)return 0;
   const vs=panelVSelects(p), txs=panelTexts(p), cbs=panelChecks(p);
   let cnt=0;
@@ -370,31 +411,19 @@ const fillStep6=async()=>{
   }
   return cnt;
 };
-const fillStep7=async()=>{
+  const fillStep7=async()=>{
   const p=findPanel(['যোগ্যতারঅন্যান্যতথ্য','যোগ্যতার অন্যান্য তথ্য']); if(!p)return 0;
   const vs=panelVSelects(p), cbs=panelChecks(p), txs=panelTexts(p);
   let cnt=0;
   const vals=[
-    cfg.ethnicity||'না',
-    cfg.residence||'গৌরীপুর',
-    cfg.landOwnership||'নিজস্ব',
-    cfg.totalMembers||'',
-    cfg.childUnder18||'',
-    cfg.headAge||'',
-    cfg.headEdu||'',
-    cfg.spouseEdu||'প্রযোজ্য নয়',
-    cfg.separateKitchen||'না',
-    cfg.separateRoom||'না',
-    cfg.wall||'টিন/কাঠ',
-    cfg.waterSource||'টিউবওয়েল',
-    cfg.fuel||'কাঠ/বাঁশ/খড়/কুটি',
-    cfg.lpg||'০',
-    cfg.toilet||'স্যানিটারি/উত্তর ল্যাট্রিন',
-    cfg.electricity||'জাতীয় গ্রিড',
-    cfg.landSize||'০.০০ একর বা তার কম',
-    cfg.foreignRemittance||'না',
-    cfg.workType||'অকৃষি খাতে শ্রম',
-    cfg.diesel||'০'
+    cfg.ethnicity||'না', cfg.residence||'গৌরীপুর', cfg.landOwnership||'নিজস্ব',
+    cfg.totalMembers||'', cfg.childUnder18||'', cfg.headAge||'', cfg.headEdu||'',
+    cfg.spouseEdu||'প্রযোজ্য নয়', cfg.separateKitchen||'না', cfg.separateRoom||'না',
+    cfg.wall||'টিন/কাঠ', cfg.waterSource||'টিউবওয়েল',
+    cfg.fuel||'কাঠ/বাঁশ/খড়/কুটি', cfg.lpg||'০',
+    cfg.toilet||'স্যানিটারি/উত্তর ল্যাট্রিন', cfg.electricity||'জাতীয় গ্রিড',
+    cfg.landSize||'০.০০ একর বা তার কম', cfg.foreignRemittance||'না',
+    cfg.workType||'অকৃষি খাতে শ্রম', cfg.diesel||'০'
   ];
   for(let i=0;i<Math.min(vs.length,vals.length);i++){
     const v=vals[i];
@@ -403,9 +432,7 @@ const fillStep7=async()=>{
   const wantCheck=['ঢালাই','মাটি','মোবাইলফোন','খাট','বৈদ্যুতিকপাখা','টিউবওয়েল','চেয়ার'];
   cbs.forEach(cb=>{
     const lbl=norm(cb.closest('label,div')?.innerText||cb.parentElement?.innerText||'');
-    if(wantCheck.some(w=>lbl.includes(w)) && !cb.checked){
-      fireClick(cb);mark(cb);cnt++;
-    }
+    if(wantCheck.some(w=>lbl.includes(w)) && !cb.checked){fireClick(cb);mark(cb);cnt++;}
   });
   const roomEl=txs.find(el=>el.type==='number'||el.type==='text');
   if(roomEl&&cfg.roomCount){setTextInput(roomEl,cfg.roomCount);cnt++;}
@@ -413,18 +440,27 @@ const fillStep7=async()=>{
 };
 
 const fillStep8=async()=>{
-  const p=findPanel(['ফ্যামিলিসদস্য','ফ্যামিলি সদস্য']); if(!p)return 0;
-  let cnt=0;
-  const cards=[...p.querySelectorAll('.v-card')].filter(c=>c.querySelectorAll('input').length>=5);
+  const p=findPanel(['ফ্যামিলিসদস্য','ফ্যামিলি সদস্য']); if(!p){dlog('step8: panel not found');return 0;}
+  // Wait for cards to load (may be conditionally rendered)
+  let cards=[];
+  for(let i=0;i<5;i++){
+    cards=[...p.querySelectorAll('.v-card')].filter(c=>c.querySelectorAll('input').length>=5);
+    if(cards.length)break;
+    await wait(800);
+  }
   const activeCards=cards.filter(c=>{
     const firstText=[...c.querySelectorAll('input[type="text"]')].find(i=>!i.closest('.v-select'));
     return firstText && !firstText.disabled;
   });
-  dlog('Step8 active member cards:',activeCards.length);
-  activeCards.forEach((card,ci)=>{
+  dlog('Step8 cards:',cards.length,'active:',activeCards.length);
+  if(!activeCards.length)return 0;
+
+  let cnt=0;
+  for(let ci=0;ci<activeCards.length;ci++){
+    const card=activeCards[ci];
     const memberIdx=ci+2;
     const m=cfg.members[memberIdx];
-    if(!m)return;
+    if(!m){dlog('Step8 no member data for idx',memberIdx);continue;}
     const txs=panelTexts(card);
     const vs=panelVSelects(card);
     const rds=panelRadios(card);
@@ -442,12 +478,12 @@ const fillStep8=async()=>{
       if(r&&!r.checked){fireClick(r);mark(r);cnt++;}
     }
     const vvals=[m.rel,m.gender,m.edu,m.occ,m.health,m.lit,m.marital,m.religion];
-    vs.forEach((v,vi)=>{
+    for(let vi=0;vi<vs.length;vi++){
       const val=vvals[vi];
-      if(val)setVSelect(v,val).then(ok=>{if(ok)cnt++;});
-    });
-  });
-  await wait(500);
+      if(val){if(await setVSelect(vs[vi],val))cnt++;await wait(180);}
+    }
+    await wait(300);
+  }
   return cnt;
 };
 
@@ -465,32 +501,126 @@ const fillStep9=async()=>{
   return cnt;
 };
 
-const fillAllSteps=async(progressCb)=>{
-  rebuild();
-  const steps=[
-    ['১ যাচাইকরণ',fillStep1],
-    ['২ ব্যক্তিগত',fillStep2],
-    ['৪ যোগাযোগ',fillStep4],
-    ['৫ প্রোগ্রাম',fillStep5],
-    ['৬ ব্যাংক',fillStep6],
-    ['৭ যোগ্যতা',fillStep7],
-    ['৮ সদস্য কার্ড',fillStep8],
-    ['৯ অর্থ',fillStep9]
-  ];
-  let total=0;
-  for(const [name,fn] of steps){
-    if(progressCb)progressCb('⏳ '+name+' ফিল হচ্ছে...');
-    const c=await fn();
-    total+=c||0;
-    if(progressCb)progressCb('✅ '+name+' — '+(c||0)+'টি ফিল্ড');
-    await wait(400);
+// ⭐ NEW: click "পরবর্তী ধাপ"
+const clickNext=async()=>{
+  const btns=[...document.querySelectorAll('button')].filter(b=>{
+    if(!isVis(b)||inDock(b))return false;
+    return /পরবর্তী\s*ধাপ/.test(b.innerText||'');
+  });
+  if(!btns.length){dlog('clickNext: no button');return false;}
+  const preferred=btns.find(b=>b.classList.contains('family-card-form-footer__btn--next'))||btns[btns.length-1];
+  dlog('clickNext:',preferred.className.slice(0,50));
+  fireClick(preferred);
+  await wait(1500);
+  return true;
+};
+
+// ⭐ NEW: Detect current step (viewport + sidebar method)
+const stepPanelMap=[
+  [1,['যাচাইকরণ']],
+  [2,['ব্যক্তিগততথ্য','ব্যক্তিগত তথ্য','ব্যক্তিগত']],
+  [3,['ছবিওসনাক্তকরণ','ছবি ও সনাক্তকরণ','ছবি']],
+  [4,['যোগাযোগেরতথ্য','যোগাযোগের তথ্য']],
+  [5,['ফ্যামিলিকার্ডঅনুযায়ী','ফ্যামিলি কার্ড অনুযায়ী']],
+  [6,['ব্যাংক/এমএফএস','ব্যাংক/এমএফএসতথ্য']],
+  [7,['যোগ্যতারঅন্যান্যতথ্য','যোগ্যতার অন্যান্য তথ্য']],
+  [8,['ফ্যামিলিসদস্য','ফ্যামিলি সদস্য']],
+  [9,['অর্থব্যবহার','অর্থ ব্যবহার']]
+];
+const matchStepByText=(t)=>{
+  for(const [num,kws] of stepPanelMap){
+    if(kws.some(k=>t.includes(norm(k))))return num;
   }
+  return 0;
+};
+const detectCurrentStep=()=>{
+  // Method 1: sidebar active item
+  const sb=document.querySelector('.family-card-sidebar');
+  if(sb){
+    const active=sb.querySelector('.v-list-item--active,[class*="step"][class*="active"]');
+    if(active){
+      const n=matchStepByText(norm(active.innerText));
+      if(n)return n;
+    }
+  }
+  // Method 2: panel closest to viewport center
+  const panels=[...document.querySelectorAll('.v-expansion-panel')].filter(isVis);
+  if(panels.length){
+    const cy=window.innerHeight/2;
+    let best=null,bestD=99999;
+    panels.forEach(p=>{
+      const r=p.getBoundingClientRect();
+      if(r.bottom<0||r.top>window.innerHeight)return;
+      const visTop=Math.max(r.top,0);
+      const visBot=Math.min(r.bottom,window.innerHeight);
+      const mid=(visTop+visBot)/2;
+      const d=Math.abs(mid-cy);
+      if(d<bestD){bestD=d;best=p;}
+    });
+    if(best){
+      const h=best.querySelector('.v-expansion-panel-header');
+      if(h){const n=matchStepByText(norm(h.innerText));if(n)return n;}
+    }
+  }
+  return cfg.activeStep||1;
+};
+
+// ⭐ UPDATED: Master fill with wizard navigation
+const fillAllSteps=async(cb)=>{
+  rebuild();
+  let total=0;
+  const order=[
+    {n:1, fn:fillStep1, advance:true},
+    {n:2, fn:fillStep2, advance:true},
+    {n:3, fn:null, advance:true, skip:true},
+    {n:4, fn:fillStep4, advance:true},
+    {n:5, fn:fillStep5, advance:true},
+    {n:6, fn:fillStep6, advance:true},
+    {n:7, fn:fillStep7, advance:true},
+    {n:8, fn:fillStep8, advance:true},
+    {n:9, fn:fillStep9, advance:false}
+  ];
+  for(const t of order){
+    const cur=detectCurrentStep();
+    dlog(`fillAll: target step ${t.n}, detected ${cur}`);
+    // If not on this step, try next click to reach
+    let tries=0;
+    while(detectCurrentStep()!==t.n && tries<3){
+      if(!await clickNext())break;
+      tries++;
+      await wait(600);
+    }
+    if(t.skip){
+      if(cb)cb(`⏭️ ধাপ ৩ ম্যানুয়াল (ছবি/স্বাক্ষর) — এগোচ্ছি`);
+      if(t.advance){await clickNext();await wait(1200);}
+      continue;
+    }
+    if(cb)cb(`⏳ ধাপ ${t.n} ফিল হচ্ছে...`);
+    let c=0;
+    try{
+      c=await t.fn();
+      total+=c||0;
+      if(cb)cb(`✅ ধাপ ${t.n}: ${c}টি ফিল্ড`);
+    }catch(e){
+      dlog(`step ${t.n} err:`,e.message);
+      if(cb)cb(`❌ ধাপ ${t.n}: ${e.message}`);
+    }
+    await wait(600);
+    if(t.advance){
+      const moved=await clickNext();
+      if(moved&&cb)cb(`➡️ ধাপ ${t.n+1}-এ যাচ্ছি`);
+      await wait(1000);
+    }
+  }
+  if(cb)cb(`✅ শেষ! মোট ${total}টি ফিল্ড`);
   return total;
 };
-const st=document.createElement('style'); st.id='al-muhid-fc-style';
+  const st=document.createElement('style'); st.id='al-muhid-fc-style';
 st.textContent=`#${DOCK_ID}{position:fixed;right:10px;bottom:10px;width:420px;max-width:95vw;height:620px;max-height:85vh;z-index:999999;border-radius:22px;display:flex;flex-direction:column;overflow:hidden;font:12px/1.4 system-ui,sans-serif;color:#fff;box-shadow:0 16px 40px rgba(0,0,0,.5);border:1.5px solid rgba(255,255,255,.35);background:linear-gradient(135deg,rgba(255,94,58,.92),rgba(138,43,226,.9))}
 #${DOCK_ID} .hd{display:flex;justify-content:space-between;align-items:center;padding:8px 12px;background:rgba(0,0,0,.25);font-weight:800;font-size:13px}
 #${DOCK_ID} .hd button{background:rgba(255,255,255,.2);border:1px solid rgba(255,255,255,.4);color:#fff;border-radius:8px;padding:3px 8px;font-size:12px;cursor:pointer}
+#${DOCK_ID} .stepbar{padding:6px 12px;background:rgba(0,0,0,.35);font-size:12px;font-weight:700;display:flex;justify-content:space-between;align-items:center}
+#${DOCK_ID} .stepbar .badge{background:#34c759;padding:2px 10px;border-radius:999px;font-size:11px}
 #${DOCK_ID} .bd{flex:1;overflow:auto;padding:8px;display:flex;flex-direction:column;gap:6px}
 #${DOCK_ID} .card{background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.25);border-radius:14px;padding:8px;display:flex;flex-direction:column;gap:5px}
 #${DOCK_ID} .btn{border:0;border-radius:10px;padding:8px;font-weight:800;font-size:12px;color:#fff;background:#007aff;cursor:pointer;width:100%}
@@ -498,15 +628,16 @@ st.textContent=`#${DOCK_ID}{position:fixed;right:10px;bottom:10px;width:420px;ma
 #${DOCK_ID} .g2{display:grid;grid-template-columns:1fr 1fr;gap:4px} #${DOCK_ID} .g3{display:grid;grid-template-columns:repeat(3,1fr);gap:4px}
 #${DOCK_ID} .btn.s{background:rgba(255,255,255,.22);border:1px solid rgba(255,255,255,.35);padding:6px 4px;font-size:11px}
 #${DOCK_ID} input,#${DOCK_ID} textarea,#${DOCK_ID} select{width:100%;padding:5px 7px;border-radius:8px;border:1px solid rgba(255,255,255,.35);background:rgba(0,0,0,.3);color:#fff;font-size:11px;box-sizing:border-box}
-#${DOCK_ID} .st{padding:5px 10px;background:rgba(0,0,0,.3);font-size:11px;font-weight:600;display:flex;justify-content:space-between}
+#${DOCK_ID} .st{padding:5px 10px;background:rgba(0,0,0,.3);font-size:11px;font-weight:600;display:flex;justify-content:space-between;gap:6px}
 #${DOCK_ID} .diag{position:absolute;inset:0;background:rgba(0,0,0,.95);padding:10px;overflow:auto;font:10px/1.4 monospace;white-space:pre-wrap;z-index:10}`;
 document.head.appendChild(st);
 
 const dock=document.createElement('div'); dock.id=DOCK_ID;
-dock.innerHTML=`<div class="hd"><span>AL MUHID v22.0</span><div><button id="d-diag">🔍</button> <button id="d-min">⌄</button> <button id="d-x">✕</button></div></div>
+dock.innerHTML=`<div class="hd"><span>AL MUHID ${VERSION}</span><div><button id="d-diag">🔍</button> <button id="d-min">⌄</button> <button id="d-x">✕</button></div></div>
+<div class="stepbar"><span id="step-text">ধাপ ১ · যাচাইকরণ</span><span class="badge" id="step-badge">SYNC ON</span></div>
 <div class="bd">
   <div class="card">
-    <button class="btn g" id="run-all">🚀 সব ধাপ অটোফিল (One Click)</button>
+    <button class="btn g" id="run-all">🚀 সব ধাপ অটোফিল</button>
     <div class="g3">
       <button class="btn s" data-f="1">১ যাচাই</button>
       <button class="btn s" data-f="2">২ ব্যক্তি</button>
@@ -540,30 +671,73 @@ dock.innerHTML=`<div class="hd"><span>AL MUHID v22.0</span><div><button id="d-di
     </div>
     <button class="btn o" id="save-cfg">সেভ করুন</button>
   </div>
-  <div class="card">
-    <button class="btn r" id="clear-all">🧹 সব ডেটা মুছুন</button>
-  </div>
+  <div class="card"><button class="btn r" id="clear-all">🧹 সব ডেটা মুছুন</button></div>
 </div>
 <div class="st"><span id="status">প্রস্তুত — 🚀 চাপুন</span></div>`;
 document.body.appendChild(dock);
 
 const bodyEl=dock.querySelector('.bd'), statusEl=dock.querySelector('#status');
+const stepTextEl=dock.querySelector('#step-text'), stepBadgeEl=dock.querySelector('#step-badge');
 let diagEl=null;
+let currentStep=detectCurrentStep();
+
+const STEP_NAMES={1:'যাচাইকরণ',2:'ব্যক্তিগত',3:'ছবি',4:'যোগাযোগ',5:'প্রোগ্রাম',6:'ব্যাংক',7:'যোগ্যতা',8:'সদস্য ফরম',9:'অর্থ ব্যবহার'};
+const STEP_BN={1:'১',2:'২',3:'৩',4:'৪',5:'৫',6:'৬',7:'৭',8:'৮',9:'৯'};
 const setStatus=t=>{statusEl.textContent=t;};
+const updateStepBadge=()=>{
+  stepTextEl.textContent=`ধাপ ${STEP_BN[currentStep]||currentStep} · ${STEP_NAMES[currentStep]||''}`;
+};
+
+// ⭐ Auto-sync: watch step changes
+let syncTimer=setInterval(()=>{
+  const detected=detectCurrentStep();
+  if(detected!==currentStep){
+    dlog('step changed:',currentStep,'->',detected);
+    currentStep=detected;
+    cfg.activeStep=detected;
+    save();
+    updateStepBadge();
+    if(cfg.autoSync&&detected!==3){
+      setStatus(`🔍 ধাপ ${detected} শনাক্ত — অটো-ফিল শুরু...`);
+      setTimeout(async()=>{
+        try{
+          rebuild();
+          if(detected===1)await fillStep1();
+          else if(detected===2)await fillStep2();
+          else if(detected===4)await fillStep4();
+          else if(detected===5)await fillStep5();
+          else if(detected===6)await fillStep6();
+          else if(detected===7)await fillStep7();
+          else if(detected===8)await fillStep8();
+          else if(detected===9)await fillStep9();
+          setStatus(`✅ ধাপ ${detected} অটো-ফিল সম্পন্ন`);
+        }catch(e){setStatus('❌ '+e.message);}
+      },600);
+    } else {
+      setStatus(`🔍 ধাপ ${detected} শনাক্ত`);
+    }
+  }
+},800);
+window.__AL_MUHID_FC_TIMER=syncTimer;
 
 const showDiag=()=>{
   if(diagEl){diagEl.remove();diagEl=null;return;}
   const panels=[...document.querySelectorAll('.v-expansion-panel-header')].map(h=>h.innerText.trim().slice(0,40));
   const lines=[
-    '=== DIAGNOSTIC v22 ===',
+    `=== DIAGNOSTIC ${VERSION} ===`,
     'URL: '+location.href,
     'parsedDocs: '+(cfg.parsedDocs||[]).length,
     'memberConfigs: '+(cfg.memberConfigs||[]).length,
     'members built: '+Object.keys(cfg.members||{}).length,
+    'currentStep: '+currentStep,
+    'autoSync: '+cfg.autoSync,
     'Panels: '+panels.join(' | '),
     '',
-    '--- Logs (last 80) ---',
-    ...logBuf.slice(-80)
+    '--- Members ---',
+    ...Object.entries(cfg.members||{}).map(([k,m])=>`[${k}] bn="${m.bn}" en="${m.en}" rel="${m.rel}" gender="${m.gender}" faBn="${m.faBn}" moBn="${m.moBn}"`),
+    '',
+    '--- Logs (last 60) ---',
+    ...logBuf.slice(-60)
   ].join('\n');
   diagEl=document.createElement('div');
   diagEl.className='diag';
@@ -577,20 +751,23 @@ const showDiag=()=>{
 
 dock.querySelector('#d-diag').onclick=showDiag;
 dock.querySelector('#d-min').onclick=()=>{bodyEl.style.display=bodyEl.style.display==='none'?'flex':'none';};
-dock.querySelector('#d-x').onclick=()=>dock.remove();
+dock.querySelector('#d-x').onclick=()=>{clearInterval(syncTimer);dock.remove();};
 
 dock.querySelector('#run-all').onclick=async()=>{
   setStatus('⏳ শুরু হচ্ছে...');
+  cfg.autoSync=false;  // temporarily disable during master fill
   try{
-    const total=await fillAllSteps(setStatus);
-    setStatus(`✅ শেষ! মোট ${total}টি ফিল্ড বসেছে। ম্যানুয়াল: মোবাইল/ছবি/ব্লক/অ্যাকাউন্ট নং`);
-  }catch(e){setStatus('❌ '+e.message);}
+    await fillAllSteps(setStatus);
+    cfg.autoSync=true;
+    setStatus(`✅ শেষ! ম্যানুয়াল: ছবি/স্বাক্ষর/মোবাইল/ব্লক/অ্যাকাউন্ট নং`);
+  }catch(e){cfg.autoSync=true;setStatus('❌ '+e.message);}
 };
 
 dock.querySelectorAll('[data-f]').forEach(b=>{
   b.onclick=async()=>{
     const n=+b.dataset.f;
     setStatus('⏳ ধাপ '+n+'...');
+    cfg.autoSync=false;
     try{
       rebuild();
       let c=0;
@@ -600,6 +777,7 @@ dock.querySelectorAll('[data-f]').forEach(b=>{
       else if(n===8)c=await fillStep8(); else if(n===9)c=await fillStep9();
       setStatus(`✅ ধাপ ${n}: ${c}টি ফিল্ড`);
     }catch(e){setStatus('❌ '+e.message);}
+    finally{cfg.autoSync=true;}
   };
 });
 
@@ -632,13 +810,7 @@ dock.querySelector('#clear-all').onclick=()=>{
   localStorage.removeItem(KEY); location.reload();
 };
 
+updateStepBadge();
 rebuild();
 setStatus('প্রস্তুত — 🚀 সব ধাপ অটোফিল চাপুন');
 })();
-
-
-
-
-
-
-

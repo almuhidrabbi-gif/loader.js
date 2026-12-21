@@ -5,7 +5,6 @@ if(window.__AL_MUHID_FC_TIMER){clearInterval(window.__AL_MUHID_FC_TIMER);window.
 document.getElementById(DOCK_ID)?.remove();
 document.getElementById('al-muhid-fc-style')?.remove();
 const VERSION='v23.0';
-
 const KEY='al_muhid_cfg_v230';
 const DEF={
   theme:'sunset', bgImg:'', autoSync:true,
@@ -29,7 +28,7 @@ const DEF={
 };
 let cfg=(()=>{
   try{
-    const s=JSON.parse(localStorage.getItem(KEY)||'{}');
+    const s=JSON.parse(localStorage.getIhheEY)||'{}');
     return {...DEF, ...s, parsedDocs:s.parsedDocs||[], memberConfigs:s.memberConfigs||[], members:s.members||{}};
   }catch{return {...DEF};}
 })();

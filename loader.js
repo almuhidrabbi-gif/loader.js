@@ -1,3 +1,13 @@
+// ==UserScript==
+// @name         HYM Liquid Glass Live-Sync Autofiller
+// @namespace    https://hym.local/glass-autofiller
+// @version      3.0.0
+// @description  Exact HYM step widget with Liquid Glass theme, live page step sync, dynamic members & touch drag
+// @match        *://*/*
+// @grant        GM_setClipboard
+// @run-at       document-idle
+// ==/UserScript==
+
 (function () {
   "use strict";
 
@@ -141,7 +151,6 @@
     el.dispatchEvent(new Event("change", { bubbles: true }));
     return true;
   }
-
   function clickMatchingControl(labels) {
     const targets = Array.from(document.querySelectorAll("button, .v-btn, .v-chip, label, .v-list-item"));
     for (const want of labels) {
@@ -151,7 +160,6 @@
     }
     return false;
   }
-
   function fillHintInputs(pairs) {
     let hit = 0;
     const list = Array.from(document.querySelectorAll("input:not([type='hidden']):not([type='checkbox']):not([type='radio']), textarea"));
@@ -173,7 +181,6 @@
     }
     return hit;
   }
-
   function buildBudget(hasStudent) {
     const total = 2500;
     const edu = hasStudent ? 500 : 0;
@@ -191,7 +198,6 @@
     };
     save();
   }
-
   function auditForm() {
     const w = document.getElementById("input-554");
     const b = document.getElementById("input-458");
@@ -202,7 +208,6 @@
     if (c && c.type === "checkbox" && !c.checked) warn.push("input-446 সম্মতি বাকি");
     return warn.length ? "⚠ " + warn.join(" | ") : "✓ DOM অডিট ঠিক আছে";
   }
-
   const THEMES = {
     sage: {
       bg: "linear-gradient(155deg, rgba(220,247,232,0.58), rgba(16,122,86,0.42) 55%, rgba(11,36,28,0.78))",
@@ -226,7 +231,6 @@
       border: "rgba(255,255,255,0.28)"
     }
   };
-
   const host = document.createElement("div");
   host.id = HOST_ID;
   host.style.cssText = "position:fixed;inset:0;pointer-events:none;z-index:2147483647;";
@@ -329,7 +333,6 @@
     bindChrome();
     renderBody();
   }
-
   function bindChrome() {
     const wrap = root.getElementById("wrap");
     const drag = root.getElementById("drag");
@@ -340,7 +343,6 @@
       wrap.style.right = "auto";
       wrap.style.bottom = "auto";
     }
-
     let d = null;
     drag.onpointerdown = (e) => {
       if (e.target.closest("button")) return;
@@ -369,7 +371,6 @@
     root.getElementById("auditBtn").onclick = () => { root.getElementById("st").textContent = auditForm(); };
     root.getElementById("minBtn").onclick = () => { state.minimized = !state.minimized; save(); paintTheme(); };
   }
-
   function runStepAutofill(stepNo) {
     const p = parseIdentity(state.step1.raw);
     if (p.name) state.step1.name = p.name;
@@ -377,7 +378,6 @@
     if (p.dob) state.step1.dob = p.dob;
     if (p.father) state.step1.father = p.father;
     if (p.mother) state.step1.mother = p.mother;
-
     let n = 0;
     if (stepNo === 1) {
       n = fillHintInputs([[["nid","এনআইডি"], state.step1.nid], [["dob","birth","জন্ম"], state.step1.dob], [["name","নাম"], state.step1.name]]);
@@ -408,7 +408,6 @@
     const st = root.getElementById("st");
     if (st) st.textContent = `ধাপ ${stepNo} অটোফিল সম্পন্ন (${n} ঘর)`;
   }
-
   function renderBody() {
     const titles = {
       1:"ধাপ ১ · যাচাইকরণ", 2:"ধাপ ২ · ব্যক্তিগত", 4:"ধাপ ৪ · যোগাযোগ",
@@ -422,7 +421,6 @@
     tabs.classList.toggle("hide", state.minimized);
     body.classList.toggle("hide", state.minimized);
     if (state.minimized) return;
-
     const s = state.step;
     if (s === 1) {
       body.innerHTML = `<div class="card">
@@ -537,7 +535,6 @@
       body.querySelector("#resetPos").onclick = () => { state.pos = { x: null, y: null }; save(); paintTheme(); };
     }
   }
-
   let lastDetected = null;
   function syncNow(force) {
     if (!state.autoSync && !force) return;
@@ -549,7 +546,6 @@
       paintTheme();
     }
   }
-
   document.body.appendChild(host);
   paintTheme();
   syncNow(true);

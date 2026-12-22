@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         HYM Liquid Glass Live-Sync Autofiller
 // @namespace    https://hym.local/glass-autofiller
-// @version      3.0.0
-// @description  Exact HYM step widget with Liquid Glass theme, live page step sync, dynamic members & touch drag
+// @version      3.1.0
+// @description  Liquid Glass step widget with debounced live sync, dynamic members & touch drag
 // @match        *://*/*
 // @grant        GM_setClipboard
 // @run-at       document-idle
@@ -14,7 +14,7 @@
   const HOST_ID = "hym-glass-widget-host";
   if (document.getElementById(HOST_ID)) return;
 
-  const STORAGE_KEY = "hym_glass_widget_v3";
+  const STORAGE_KEY = "hym_glass_widget_v3_1";
   const DEFAULTS = {
     step: 1,
     autoSync: true,
@@ -117,7 +117,6 @@
     };
   };
 
-  // Detect active webpage step (tab-1..tab-9, headings, URL)
   function detectPageStep() {
     const activeTab = document.querySelector('[id^="tab-"][aria-selected="true"], .v-tab--active[href*="tab-"], [data-step].active');
     if (activeTab) {
@@ -151,15 +150,18 @@
     el.dispatchEvent(new Event("change", { bubbles: true }));
     return true;
   }
+
   function clickMatchingControl(labels) {
     const targets = Array.from(document.querySelectorAll("button, .v-btn, .v-chip, label, .v-list-item"));
     for (const want of labels) {
-      const w = want.toLowerCase();
+      if (!want) continue;
+      const w = String(want).toLowerCase();
       const found = targets.find((el) => (el.textContent || "").trim().toLowerCase() === w);
       if (found) { found.click(); return true; }
     }
     return false;
   }
+
   function fillHintInputs(pairs) {
     let hit = 0;
     const list = Array.from(document.querySelectorAll("input:not([type='hidden']):not([type='checkbox']):not([type='radio']), textarea"));
@@ -181,6 +183,7 @@
     }
     return hit;
   }
+
   function buildBudget(hasStudent) {
     const total = 2500;
     const edu = hasStudent ? 500 : 0;
@@ -194,20 +197,25 @@
       edu,
       savings: 0,
       loan: 0,
-      note: hasStudent ? `শিক্ষা ${edu}৳ · খাদ্য ${food}৳ · স্বাস্থ্য ${health}৳ · আয় ${gen}৳` : `খাদ্য ${food}৳ · স্বাস্থ্য ${health}৳ · আয় ${gen}৳`
+      note: hasStudent
+        ? `শিক্ষা ${edu}৳ · খাদ্য ${food}৳ · স্বাস্থ্য ${health}৳ · আয় ${gen}৳`
+        : `খাদ্য ${food}৳ · স্বাস্থ্য ${health}৳ · আয় ${gen}৳`
     };
     save();
   }
+
   function auditForm() {
+    const inputs = Array.from(document.querySelectorAll("input, textarea, select"));
+    const emptyRequired = inputs.filter((el) => el.required && !el.value).length;
     const w = document.getElementById("input-554");
     const b = document.getElementById("input-458");
-    const c = document.getElementById("input-446");
     const warn = [];
-    if (!w || !w.value) warn.push("input-554 ওয়ার্ড ফাঁকা");
-    if (!b || !b.value) warn.push("input-458 শাখা সিঙ্ক নেই");
-    if (c && c.type === "checkbox" && !c.checked) warn.push("input-446 সম্মতি বাকি");
-    return warn.length ? "⚠ " + warn.join(" | ") : "✓ DOM অডিট ঠিক আছে";
+    if (emptyRequired) warn.push(`${emptyRequired} required ফাঁকা`);
+    if (w && !w.value) warn.push("input-554 ফাঁকা");
+    if (b && !b.value) warn.push("input-458 সিঙ্ক নেই");
+    return warn.length ? "⚠ " + warn.join(" | ") : `✓ DOM OK (${inputs.length} ফিল্ড)`;
   }
+
   const THEMES = {
     sage: {
       bg: "linear-gradient(155deg, rgba(220,247,232,0.58), rgba(16,122,86,0.42) 55%, rgba(11,36,28,0.78))",
@@ -231,6 +239,7 @@
       border: "rgba(255,255,255,0.28)"
     }
   };
+
   const host = document.createElement("div");
   host.id = HOST_ID;
   host.style.cssText = "position:fixed;inset:0;pointer-events:none;z-index:2147483647;";
@@ -333,6 +342,7 @@
     bindChrome();
     renderBody();
   }
+
   function bindChrome() {
     const wrap = root.getElementById("wrap");
     const drag = root.getElementById("drag");
@@ -371,6 +381,7 @@
     root.getElementById("auditBtn").onclick = () => { root.getElementById("st").textContent = auditForm(); };
     root.getElementById("minBtn").onclick = () => { state.minimized = !state.minimized; save(); paintTheme(); };
   }
+
   function runStepAutofill(stepNo) {
     const p = parseIdentity(state.step1.raw);
     if (p.name) state.step1.name = p.name;
@@ -378,6 +389,7 @@
     if (p.dob) state.step1.dob = p.dob;
     if (p.father) state.step1.father = p.father;
     if (p.mother) state.step1.mother = p.mother;
+
     let n = 0;
     if (stepNo === 1) {
       n = fillHintInputs([[["nid","এনআইডি"], state.step1.nid], [["dob","birth","জন্ম"], state.step1.dob], [["name","নাম"], state.step1.name]]);
@@ -408,6 +420,7 @@
     const st = root.getElementById("st");
     if (st) st.textContent = `ধাপ ${stepNo} অটোফিল সম্পন্ন (${n} ঘর)`;
   }
+
   function renderBody() {
     const titles = {
       1:"ধাপ ১ · যাচাইকরণ", 2:"ধাপ ২ · ব্যক্তিগত", 4:"ধাপ ৪ · যোগাযোগ",
@@ -421,6 +434,7 @@
     tabs.classList.toggle("hide", state.minimized);
     body.classList.toggle("hide", state.minimized);
     if (state.minimized) return;
+
     const s = state.step;
     if (s === 1) {
       body.innerHTML = `<div class="card">
@@ -498,8 +512,11 @@
       body.querySelectorAll("[data-j]").forEach(b => b.onclick = () => { state.step8.members[idx] = Object.assign({}, m, { job: b.dataset.j }); save(); renderBody(); });
       body.querySelector("#f8").onclick = () => runStepAutofill(8);
       body.querySelector("#fAll8").onclick = () => {
+        const savedIdx = state.step8.activeMember;
         for (let i = 1; i <= state.step8.memberCount; i++) { state.step8.activeMember = i; runStepAutofill(8); }
-        state.step8.activeMember = idx; save(); renderBody();
+        state.step8.activeMember = savedIdx;
+        save();
+        renderBody();
       };
     } else if (s === 9) {
       body.innerHTML = `<div class="card">
@@ -535,17 +552,27 @@
       body.querySelector("#resetPos").onclick = () => { state.pos = { x: null, y: null }; save(); paintTheme(); };
     }
   }
+
   let lastDetected = null;
+  let syncTimer = null;
+
   function syncNow(force) {
     if (!state.autoSync && !force) return;
     const found = detectPageStep();
-    if (found && found !== lastDetected) {
+    if (found && found !== lastDetected && found !== state.step) {
       lastDetected = found;
       state.step = found;
       save();
       paintTheme();
     }
   }
+
+  function scheduleSync() {
+    if (!state.autoSync) return;
+    clearTimeout(syncTimer);
+    syncTimer = setTimeout(() => syncNow(false), 300);
+  }
+
   document.body.appendChild(host);
   paintTheme();
   syncNow(true);
@@ -556,11 +583,10 @@
     if (tm) {
       tm.textContent = `${String(Math.floor(state.elapsed / 60)).padStart(2, "0")}:${String(state.elapsed % 60).padStart(2, "0")}`;
     }
-    syncNow(false);
   }, 1000);
 
-  window.addEventListener("hashchange", () => syncNow(false));
-  window.addEventListener("popstate", () => syncNow(false));
-  const obs = new MutationObserver(() => syncNow(false));
+  window.addEventListener("hashchange", scheduleSync);
+  window.addEventListener("popstate", scheduleSync);
+  const obs = new MutationObserver(scheduleSync);
   obs.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ["aria-selected", "class"] });
 })();

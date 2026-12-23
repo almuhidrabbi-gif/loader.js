@@ -8,6 +8,10 @@ const VERSION = '7.3';
 const STORAGE_KEY = 'al_muhid_pro_v73';
 const OLD_KEYS = ['al_muhid_pro_v72'];
 
+// Cleanup refs (for full close)
+let timerInterval = null;
+let stepObserver = null;
+
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const bn2en = s => String(s || '').replace(/[০-৯]/g, d => '০১২৩৪৫৬৭৮৯'.indexOf(d));
 const en2bn = n => String(n).replace(/\d/g, d => '০১২৩৪৫৬৭৮৯'[d]);
@@ -900,8 +904,8 @@ function paintShell(){
   sr.innerHTML = `
   <style>
     :host{all:initial;font-family:"Hind Siliguri","Noto Sans Bengali",system-ui,sans-serif}
-    .wrap{position:fixed;right:12px;bottom:12px;width:480px;max-width:calc(100vw - 16px);max-height:94vh;display:flex;flex-direction:column;pointer-events:auto;transform:scale(${state.scale/100});transform-origin:bottom right;color:${th.ink};background:${th.bg};backdrop-filter:blur(22px) saturate(180%);-webkit-backdrop-filter:blur(22px) saturate(180%);border:1.5px solid ${th.border};border-radius:24px;box-shadow:0 24px 64px rgba(0,0,0,0.45),inset 0 1px 0 rgba(255,255,255,0.5),${th.glow};overflow:hidden;transition:transform .15s ease}
-    .hdr{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:12px 14px;background:linear-gradient(135deg,rgba(255,255,255,.22),rgba(255,255,255,.08));border-bottom:1px solid ${th.border};cursor:grab;touch-action:none;user-select:none;backdrop-filter:blur(10px);position:relative}
+    .wrap{position:fixed;right:8px;top:8px;width:480px;max-width:calc(100vw - 16px);max-height:75vh;display:flex;flex-direction:column;pointer-events:auto;transform:scale(${state.scale/100});transform-origin:top right;color:${th.ink};background:${th.bg};backdrop-filter:blur(22px) saturate(180%);-webkit-backdrop-filter:blur(22px) saturate(180%);border:1.5px solid ${th.border};border-radius:24px;box-shadow:0 24px 64px rgba(0,0,0,0.45),inset 0 1px 0 rgba(255,255,255,0.5),${th.glow};overflow:hidden;transition:transform .15s ease}
+    .hdr{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:12px 14px;background:linear-gradient(135deg,rgba(255,255,255,.22),rgba(255,255,255,.08));border-bottom:1px solid ${th.border};user-select:none;backdrop-filter:blur(10px);position:relative}
     .hdr::before{content:'';position:absolute;inset:0;background:radial-gradient(circle at 20% 30%,rgba(255,255,255,.16),transparent 60%);pointer-events:none}
     .brand{display:flex;align-items:center;gap:8px;flex-shrink:0;position:relative;z-index:1}
     .brand .logo{width:34px;height:34px;border-radius:50%;background:${th.accent};display:flex;align-items:center;justify-content:center;font-weight:900;font-size:15px;box-shadow:0 4px 14px rgba(0,0,0,.35);animation:logoPulse 2.5s ease-in-out infinite}
@@ -915,6 +919,9 @@ function paintShell(){
     .ibtn{border:1.5px solid rgba(255,255,255,.5);background:rgba(255,255,255,.20);color:#fff;border-radius:999px;padding:5px 10px;font-size:12px;cursor:pointer;font-weight:700;transition:all .12s;min-height:32px;min-width:32px;display:flex;align-items:center;justify-content:center}
     .ibtn:active{transform:scale(.94)}
     .ibtn.on{background:#fff;color:#0f291e;font-weight:800}
+    .ibtn.close-all{background:rgba(220,38,38,.45);border-color:#ef4444}
+    .ibtn.close-all:hover{background:#dc2626}
+    .ibtn.reset{border-color:#f59e0b;background:rgba(245,158,11,.32)}
     .toolstrip{display:flex;gap:5px;align-items:center;justify-content:center;padding:8px 12px;background:rgba(0,0,0,.22);border-bottom:1px solid ${th.border};flex-wrap:wrap;position:relative;z-index:2}
     .themeSel{border:1.5px solid rgba(255,255,255,.45);background:rgba(0,0,0,.32);color:#fff;border-radius:999px;padding:5px 8px;font-size:11px;font-weight:700;max-width:88px;cursor:pointer}
     .themeSel option{background:#1e293b;color:#fff}
@@ -982,7 +989,7 @@ function paintShell(){
     .warn-banner{padding:7px 10px;border-radius:10px;background:rgba(220,38,38,.24);border:1px solid #dc2626;color:#fff;font-weight:700;font-size:11.5px}
     .diag{position:absolute;inset:0;background:rgba(0,0,0,0.96);color:#fff;padding:12px;overflow:auto;font:10px/1.4 monospace;white-space:pre-wrap;z-index:30;border-radius:24px}
     .diag button{border:0;border-radius:8px;padding:6px 10px;font-weight:700;cursor:pointer;margin-bottom:6px;background:#059669;color:#fff}
-    .miniDock{position:fixed;right:14px;bottom:14px;display:none;align-items:center;gap:8px;padding:8px 14px;border-radius:999px;background:${th.accent};color:#fff;font-weight:800;font-size:12px;box-shadow:0 10px 24px rgba(0,0,0,.4);cursor:pointer;pointer-events:auto;border:1.5px solid #fff}
+    .miniDock{position:fixed;right:14px;bottom:14px;display:none;align-items:center;gap:8px;padding:8px 14px;border-radius:999px;background:${th.accent};color:#fff;font-weight:800;font-size:12px;box-shadow:0 10px 24px rgba(0,0,0,.4);cursor:pointer;pointer-events:auto;border:1.5px solid #fff;z-index:2147483646}
     .miniDock.show{display:flex}
   </style>
   <div class="wrap" id="wrap">
@@ -990,8 +997,9 @@ function paintShell(){
       <div class="brand"><span class="logo">A</span><span class="name">AL MUHID</span><span class="ver">PRO v${VERSION}</span></div>
       <button class="dash-btn" id="dashBtn">📊 ড্যাশবোর্ড ${state.dashboardOpen?'▾':'▸'}</button>
       <div class="hdr-right">
-        <button class="ibtn" id="minBtn" title="Minimize">—</button>
-        <button class="ibtn" id="closeBtn" title="Close">✕</button>
+        <button class="ibtn reset" id="resetBtn" title="সম্পূর্ণ রিসেট">🔄</button>
+        <button class="ibtn" id="closeBtn" title="মিনিমাইজ (ব্যাকগ্রাউন্ডে চলবে)">✖</button>
+        <button class="ibtn close-all" id="closeAllBtn" title="সম্পূর্ণ বন্ধ">⏹</button>
       </div>
     </div>
     <div class="toolstrip">
@@ -1009,65 +1017,17 @@ function paintShell(){
   </div>
   <div class="miniDock" id="miniDock"><span>A</span><span>AL MUHID</span><span id="dockStep" style="background:rgba(255,255,255,.25);padding:1px 8px;border-radius:999px;">১</span></div>`;
   bindChrome();
-  setupDrag();
   renderStrip();
   renderBody();
 }
 
-function setupDrag(){
-  const wrap = $('wrap');
-  if (!wrap) return;
-  let drag = null;
-
-  const isInteractive = (el) => {
-    if (!el) return false;
-    return !!el.closest('button, input, select, textarea, a, label, .chip, .sbtn, .ibtn, .bigbtn, .mcard-head, .mcard-body, .dash-btn, .fbox, .themeSel');
-  };
-
-  wrap.addEventListener('pointerdown', (e) => {
-    if (isInteractive(e.target)) return;
-    const r = wrap.getBoundingClientRect();
-    const body = wrap.querySelector('.body');
-    const inScrollable = e.target.closest('.body') && body && body.scrollHeight > body.clientHeight + 2;
-    drag = {
-      startX: e.clientX, startY: e.clientY,
-      offsetX: e.clientX - r.left, offsetY: e.clientY - r.top,
-      moved: false, inScrollable
-    };
-  });
-
-  document.addEventListener('pointermove', (e) => {
-    if (!drag) return;
-    const dx = e.clientX - drag.startX;
-    const dy = e.clientY - drag.startY;
-    if (drag.inScrollable && Math.abs(dy) > Math.abs(dx) * 1.5 && Math.abs(dy) > 10){
-      drag = null;
-      return;
-    }
-    if (!drag.moved && Math.hypot(dx, dy) < 6) return;
-    drag.moved = true;
-    const x = Math.max(4, Math.min(window.innerWidth - wrap.offsetWidth - 4, e.clientX - drag.offsetX));
-    const y = Math.max(4, Math.min(window.innerHeight - wrap.offsetHeight - 4, e.clientY - drag.offsetY));
-    wrap.style.left = x + 'px';
-    wrap.style.top = y + 'px';
-    wrap.style.right = 'auto';
-    wrap.style.bottom = 'auto';
-    state.pos = {x, y};
-  });
-
-  document.addEventListener('pointerup', () => {
-    if (drag && drag.moved) save();
-    drag = null;
-  });
-
-  document.addEventListener('pointercancel', () => { drag = null; });
-}
-
 function bindChrome(){
   const wrap = $('wrap');
-  if (state.pos.x!==null && state.pos.y!==null){
-    wrap.style.left = state.pos.x+'px'; wrap.style.top = state.pos.y+'px';
-    wrap.style.right = 'auto'; wrap.style.bottom = 'auto';
+
+  // Restore minimized state on load
+  if (state.minimized){
+    wrap.classList.add('hide');
+    const md = $('miniDock'); if (md) md.classList.add('show');
   }
 
   $('dashBtn').onclick = ()=>{
@@ -1083,10 +1043,49 @@ function bindChrome(){
   $('themeSel').onchange = e=>{ state.theme=e.target.value; save(); paintShell(); };
   $('zoomIn').onclick = ()=>{ state.scale=Math.min(135, state.scale+10); save(); $('wrap').style.transform=`scale(${state.scale/100})`; };
   $('zoomOut').onclick = ()=>{ state.scale=Math.max(70, state.scale-10); save(); $('wrap').style.transform=`scale(${state.scale/100})`; };
-  $('minBtn').onclick = ()=>{ state.minimized=!state.minimized; save(); wrap.classList.toggle('hide', state.minimized); $('miniDock').classList.toggle('show', state.minimized); };
-  $('miniDock').onclick = ()=>{ state.minimized=false; save(); wrap.classList.remove('hide'); $('miniDock').classList.remove('show'); };
-  $('closeBtn').onclick = ()=>{ host.remove(); };
+
+  // 🔄 Reset button
+  $('resetBtn').onclick = fullReset;
+
+  // ✖ Minimize (keep running in background)
+  $('closeBtn').onclick = ()=>{
+    state.minimized = true;
+    save();
+    wrap.classList.add('hide');
+    const md = $('miniDock'); if (md) md.classList.add('show');
+    const st = $('st'); if (st) st.textContent = 'মিনিমাইজ — ব্যাকগ্রাউন্ডে চলছে';
+  };
+
+  // ⏹ Full close (stop everything)
+  $('closeAllBtn').onclick = ()=>{
+    if (!confirm('উইজেট সম্পূর্ণ বন্ধ করবেন?\n\n• ব্যাকগ্রাউন্ড প্রসেস বন্ধ হবে\n• পুনরায় চালাতে bookmarklet ট্যাপ করুন')) return;
+    fullClose();
+  };
+
+  $('miniDock').onclick = ()=>{ state.minimized=false; save(); wrap.classList.remove('hide'); const md = $('miniDock'); if (md) md.classList.remove('show'); };
   $('diagBtn').onclick = showDiagnostic;
+}
+
+function fullClose(){
+  try { if (timerInterval) clearInterval(timerInterval); } catch {}
+  try { if (stepObserver) stepObserver.disconnect(); } catch {}
+  timerInterval = null;
+  stepObserver = null;
+  try { host.remove(); } catch {}
+}
+
+function fullReset(){
+  if (!confirm('⚠️ সম্পূর্ণ রিসেট করবেন?\n\n• সব সদস্য ডেটা মুছে যাবে\n• সব সেটিংস মুছে যাবে\n• পুনরুদ্ধার করা যাবে না\n\nনিশ্চিত?')) return;
+  try {
+    localStorage.removeItem(STORAGE_KEY);
+    OLD_KEYS.forEach(k => { try { localStorage.removeItem(k); } catch {} });
+  } catch {}
+  state = JSON.parse(JSON.stringify(DEFAULTS));
+  try { state.step = detectPageStep() || 1; } catch {}
+  lastStep = state.step;
+  save();
+  paintShell();
+  const st = $('st'); if (st) st.textContent = '✅ সম্পূর্ণ রিসেট সম্পন্ন';
 }
 
 function showDiagnostic(){
@@ -1101,6 +1100,7 @@ function showDiagnostic(){
     'hasStudent: '+hasAnyStudent(),
     'failedSteps: '+JSON.stringify(state.failedSteps),
     'dashboardOpen: '+state.dashboardOpen,
+    'minimized: '+state.minimized,
     'expandedMember: '+state.expandedMember,
     '',
     '--- Members ---',
@@ -1234,7 +1234,7 @@ function renderBody(){
   html += `<button class="chip" id="parseOcrBtn">OCR Apply</button>`;
   html += `<button class="chip" id="promptBtn">Prompt কপি</button>`;
   html += `<button class="chip danger" id="clearOcrBtn">🗑 Clear</button>`;
-  html += `<button class="chip danger" id="closeAllBtn">✖ বন্ধ</button>`;
+  html += `<button class="chip danger" id="closeAllBtn2">✖ বন্ধ</button>`;
   html += `</div>`;
   html += `</div>`;
   html += `<textarea id="ocrBox" placeholder="[MEMBER-1]...[/MEMBER-1] অথবা JSON পেস্ট করুন">${state.ocrRaw||''}</textarea>`;
@@ -1298,9 +1298,11 @@ function bindBodyEvents(){
     $('st').textContent = 'OCR ইনপুট ক্লিয়ার হয়েছে';
   };
 
-  const closeAllBtn = $('closeAllBtn');
-  if (closeAllBtn) closeAllBtn.onclick = ()=>{
-    if (confirm('উইজেট সম্পূর্ণ বন্ধ করবেন?')){ host.remove(); }
+  // Duplicate close button inside dashboard
+  const closeAllBtn2 = $('closeAllBtn2');
+  if (closeAllBtn2) closeAllBtn2.onclick = ()=>{
+    if (!confirm('উইজেট সম্পূর্ণ বন্ধ করবেন?\n\n• ব্যাকগ্রাউন্ড প্রসেস বন্ধ হবে\n• পুনরায় চালাতে bookmarklet ট্যাপ করুন')) return;
+    fullClose();
   };
 
   body.querySelectorAll('[data-mexpand]').forEach(el=>{
@@ -1454,7 +1456,7 @@ document.body.appendChild(host);
 paintShell();
 syncPortalStep(true);
 
-setInterval(()=>{
+timerInterval = setInterval(()=>{
   state.elapsed = (state.elapsed||0)+1; save();
   const tm = $('tm');
   if (tm) tm.textContent = `${String(Math.floor(state.elapsed/60)).padStart(2,'0')}:${String(state.elapsed%60).padStart(2,'0')}`;
@@ -1462,6 +1464,7 @@ setInterval(()=>{
 }, 1000);
 
 try{
-  new MutationObserver(()=>syncPortalStep()).observe(document.body,{childList:true,subtree:true,attributes:true,attributeFilter:['class','aria-selected']});
+  stepObserver = new MutationObserver(()=>syncPortalStep());
+  stepObserver.observe(document.body,{childList:true,subtree:true,attributes:true,attributeFilter:['class','aria-selected']});
 }catch{}
 })();

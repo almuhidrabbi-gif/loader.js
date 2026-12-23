@@ -8,7 +8,6 @@ const VERSION = '7.3';
 const STORAGE_KEY = 'al_muhid_pro_v73';
 const OLD_KEYS = ['al_muhid_pro_v72'];
 
-// Cleanup refs (for full close)
 let timerInterval = null;
 let stepObserver = null;
 
@@ -19,6 +18,7 @@ const norm = s => String(s || '').normalize('NFC')
   .replace(/[\u200b\u200c\u200d]/g, '')
   .replace(/[০-৯]/g, d => '0123456789'['০১২৩৪৫৬৭৮৯'.indexOf(d)])
   .replace(/[\s\-–—_:：|।,\(\)\/\.\*]+/g, '').toLowerCase();
+const looseNorm = s => norm(s).replace(/[োৌ]/g, '').replace(/[াািীুূৃ]/g, '');
 const spaceNorm = s => String(s || '').replace(/\s+/g, ' ').trim();
 
 const STEPS = [
@@ -80,7 +80,7 @@ function emptyMember(idx){
 
 const DEFAULTS = {
   step:1, activeMember:1, expandedMember:null, theme:'sage', scale:100, minimized:false, autoSync:true,
-  dashboardOpen:true,
+  dashboardOpen:true, posIndex:0,
   elapsed:0, pos:{x:null,y:null},
   area:{div:'ময়মনসিংহ',dist:'ময়মনসিংহ',areaType:'উপজেলা',upazila:'গৌরীপুর',subLoc:'গৌরীপুর',
     pourashava:'GAURIPUR PAURASHAVA',ward:'ওয়ার্ড নং ০২',house:'',post:'2270',village:'',
@@ -94,7 +94,8 @@ const DEFAULTS = {
   step9:{food:1200,medical:200,education:0,housing:300,clothing:500,income:0,savings:200,debt:100,other:0},
   members:{1:emptyMember(1),2:emptyMember(2),3:emptyMember(3),4:emptyMember(4),5:emptyMember(5)},
   applied:{1:false,2:false,3:false,4:false,5:false},
-  failedSteps:{}, ocrRaw:''
+  failedSteps:{}, ocrRaw:'',
+  history: []
 };
 
 function mergeDeep(base, ext){
@@ -132,6 +133,8 @@ let state = mergeDeep(DEFAULTS, loadState());
 if (!state.members) state.members = DEFAULTS.members;
 if (!state.expandedMember && state.expandedMember !== null) state.expandedMember = null;
 if (typeof state.dashboardOpen !== 'boolean') state.dashboardOpen = true;
+if (!Array.isArray(state.history)) state.history = [];
+if (typeof state.posIndex !== 'number') state.posIndex = 0;
 const save = ()=>{try{localStorage.setItem(STORAGE_KEY, JSON.stringify(state));}catch{}};
 
 const copyText = t=>{
@@ -278,6 +281,128 @@ function hasAnyStudent(){
     if (state.members[i]?.isStudent === 'হ্যাঁ') return true;
   }
   return false;
+}
+
+/* ============ HISTORY ============ */
+function saveHistory(){
+  try {
+    const m1 = state.members[1];
+    if (!m1 || (!m1.nameBn && !m1.nameEn)) return;
+    const completeIdx = getCompleteMemberIndices();
+    const entry = {
+      id: Date.now(),
+      timestamp: new Date().toISOString(),
+      url: location.href,
+      headName: m1.nameBn || m1.nameEn,
+      headNameEn: m1.nameEn || '',
+      headId: m1.idNo || '',
+      memberCount: completeIdx.length,
+      membersSummary: completeIdx.map(i => ({
+        idx: i,
+        name: state.members[i].nameBn || state.members[i].nameEn,
+        relation: state.members[i].relation,
+        isStudent: state.members[i].isStudent,
+        idNo: state.members[i].idNo
+      })),
+      snapshot: JSON.parse(JSON.stringify(state.members))
+    };
+    const exIdx = entry.headId ? state.history.findIndex(h => h.headId === entry.headId) : -1;
+    if (exIdx >= 0){
+      state.history[exIdx] = entry;
+    } else {
+      state.history.unshift(entry);
+      if (state.history.length > 50) state.history.length = 50;
+    }
+    save();
+    dlog('History saved:', entry.headName, entry.memberCount);
+  } catch(e){ dlog('saveHistory err:', e.message); }
+}
+
+function showHistory(){
+  const old = sr.querySelector('.history-modal'); if (old){ old.remove(); return; }
+  const history = state.history || [];
+  let html = '<div class="history-modal"><div class="history-header">';
+  html += '<h3>📜 অটোফিল হিস্ট্রি (' + en2bn(history.length) + ')</h3>';
+  html += '<div class="row"><button class="chip danger" id="histClearAll">🗑 সব মুছুন</button><button class="chip danger" id="histClose">✕ বন্ধ</button></div>';
+  html += '</div>';
+
+  if (!history.length){
+    html += '<div style="padding:30px;text-align:center;opacity:.6;font-size:12px">কোনো হিস্ট্রি নেই।<br>অটোফিল সফল হলে এখানে রেকর্ড আসবে।</div>';
+  } else {
+    html += '<div class="history-list">';
+    history.forEach(h => {
+      const date = new Date(h.timestamp);
+      const dateStr = date.toLocaleDateString('bn-BD') + ' ' + date.toLocaleTimeString('bn-BD', {hour:'2-digit',minute:'2-digit'});
+      html += '<div class="history-item">';
+      html += '<div class="hist-head"><b>' + (h.headName || 'নাম নেই') + '</b><span class="hist-count">' + en2bn(h.memberCount) + ' সদস্য</span></div>';
+      html += '<div class="hist-meta">';
+      if (h.headId) html += '🆔 ' + h.headId + ' · ';
+      html += '🕐 ' + dateStr;
+      html += '</div>';
+      if (h.membersSummary && h.membersSummary.length){
+        html += '<div class="hist-members">';
+        h.membersSummary.forEach(mb => {
+          html += '<span class="hmember">' + en2bn(mb.idx) + '. ' + (mb.name || '—') + ' (' + (mb.relation || '—') + ')' + (mb.isStudent === 'হ্যাঁ' ? ' 🎓' : '') + '</span>';
+        });
+        html += '</div>';
+      }
+      html += '<div class="hist-actions">';
+      html += '<button class="chip" data-histload="' + h.id + '">📥 লোড</button>';
+      html += '<button class="chip danger" data-histdel="' + h.id + '">🗑 মুছুন</button>';
+      html += '</div></div>';
+    });
+    html += '</div>';
+  }
+  html += '</div>';
+
+  const div = document.createElement('div');
+  div.className = 'history-modal';
+  div.innerHTML = html;
+  $('wrap').appendChild(div);
+
+  div.querySelector('#histClose').onclick = () => div.remove();
+  div.querySelector('#histClearAll').onclick = () => {
+    if (!confirm('সব হিস্ট্রি মুছে ফেলবেন? পুনরুদ্ধার করা যাবে না।')) return;
+    state.history = []; save(); div.remove(); showHistory();
+    $('st').textContent = '✅ হিস্ট্রি ক্লিয়ার হয়েছে';
+  };
+  div.querySelectorAll('[data-histload]').forEach(btn => {
+    btn.onclick = () => {
+      if (!confirm('বর্তমান সদস্য ডেটা প্রতিস্থাপন করা হবে। চালিয়ে যাবেন?')) return;
+      const id = Number(btn.dataset.histload);
+      const entry = state.history.find(h => h.id === id);
+      if (!entry || !entry.snapshot) return;
+      state.members = JSON.parse(JSON.stringify(entry.snapshot));
+      save(); renderStrip(); renderBody(); div.remove();
+      $('st').textContent = '✅ লোড হয়েছে: ' + (entry.headName || '');
+    };
+  });
+  div.querySelectorAll('[data-histdel]').forEach(btn => {
+    btn.onclick = () => {
+      if (!confirm('এই হিস্ট্রি এন্ট্রি মুছবেন?')) return;
+      const id = Number(btn.dataset.histdel);
+      state.history = state.history.filter(h => h.id !== id);
+      save(); div.remove(); showHistory();
+    };
+  });
+}
+
+/* ============ POSITION CYCLE ============ */
+function applyPosition(idx){
+  const wrap = $('wrap');
+  if (!wrap) return;
+  const positions = [
+    {top:'8px',right:'8px',bottom:'auto',left:'auto'},
+    {top:'8px',left:'8px',bottom:'auto',right:'auto'},
+    {bottom:'8px',left:'8px',top:'auto',right:'auto'},
+    {bottom:'8px',right:'8px',top:'auto',left:'auto'}
+  ];
+  const p = positions[idx % 4];
+  wrap.style.top = p.top;
+  wrap.style.right = p.right;
+  wrap.style.bottom = p.bottom;
+  wrap.style.left = p.left;
+  wrap.style.transformOrigin = idx === 0 || idx === 3 ? 'top right' : 'top left';
 }
 
 function makeOcrPrompt(){
@@ -460,45 +585,75 @@ function findFieldInContainer(container, labelRegexList){
   return null;
 }
 
+/* ⭐ SELECT WITH LOOSE MATCHING */
 async function selectVuetifyOptionByWrap(wrapOrInput, optionText){
   if (!wrapOrInput || !optionText) return false;
   const wrap = wrapOrInput.closest?.('.v-input') || wrapOrInput.wrap || wrapOrInput;
   const tn = norm(optionText);
+  const tnLoose = looseNorm(optionText);
   const vm = wrap.__vue__;
+
+  const tryMatchInItems = (items) => {
+    if (!Array.isArray(items) || !items.length) return null;
+    const itText = it => typeof it==='object' ? (it.text||it.title||it.name||it.bn_name||it.en_name||it.value||'') : String(it);
+    const itVal = it => typeof it==='object' ? (it.id!==undefined?it.id:(it.value!==undefined?it.value:it)) : it;
+    // 1. exact
+    let m = items.find(it => norm(itText(it)) === tn);
+    // 2. partial (both directions)
+    if (!m) m = items.find(it => {
+      const t = norm(itText(it));
+      return t && (t.includes(tn) || tn.includes(t));
+    });
+    // 3. loose (remove ো/ৌ/a-kar etc)
+    if (!m) m = items.find(it => {
+      const t = looseNorm(itText(it));
+      return t && (t === tnLoose || t.includes(tnLoose) || tnLoose.includes(t));
+    });
+    if (m) return {val: itVal(m), text: itText(m)};
+    return null;
+  };
+
   if (vm){
     const wasDis = vm.disabled;
     if (wasDis) try{ vm.disabled = false; }catch{}
     const items = vm.items || (vm.$props && vm.$props.items) || vm.listData || vm.filteredItems || [];
-    if (Array.isArray(items) && items.length){
-      const itText = it => typeof it==='object' ? (it.text||it.title||it.name||it.bn_name||it.en_name||it.value||'') : String(it);
-      const itVal = it => typeof it==='object' ? (it.id!==undefined?it.id:(it.value!==undefined?it.value:it)) : it;
-      let match = items.find(it=>norm(itText(it))===tn);
-      if (!match) match = items.find(it=>{const t=norm(itText(it));return t&&(t.includes(tn)||tn.includes(t));});
-      if (match){
-        const val = itVal(match);
-        try{
-          if (typeof vm.setValue==='function') vm.setValue(val);
-          vm.internalValue = val; vm.$emit('input',val); vm.$emit('change',val);
-          if (wasDis) vm.disabled = true;
-          return true;
-        }catch{}
-      }
-      dlog('select miss:', optionText, '| avail:', items.slice(0,8).map(it=>itText(it)).join(' / '));
+    const matched = tryMatchInItems(items);
+    if (matched){
+      try{
+        if (typeof vm.setValue==='function') vm.setValue(matched.val);
+        vm.internalValue = matched.val;
+        vm.$emit('input', matched.val);
+        vm.$emit('change', matched.val);
+        if (wasDis) vm.disabled = true;
+        return true;
+      }catch{}
     }
+    dlog('select miss:', optionText, '| avail:', items.slice(0,10).map(it=>typeof it==='object'?(it.text||it.name||it.value||''):it).join(' / '));
     if (wasDis) try{ vm.disabled = true; }catch{}
   }
+
+  // DOM fallback
   const activator = wrap.querySelector("[role='button'],[role='combobox'],.v-input__slot") || wrap.querySelector('input') || wrap;
   activator.click();
-  await sleep(220);
+  await sleep(250);
   const menuId = activator.getAttribute?.('aria-owns');
   const menu = menuId ? document.getElementById(menuId) : null;
-  const items = [
+  const menuItems = [
     ...(menu ? menu.querySelectorAll('.v-list-item') : []),
     ...document.querySelectorAll('.v-menu__content.menuable__content__active .v-list-item, .v-menu__content .v-list-item')
-  ].filter(i=>i.getClientRects().length>0);
-  let target = items.find(item=>norm(item.textContent)===tn);
-  if (!target) target = items.find(item=>norm(item.textContent).includes(tn)||tn.includes(norm(item.textContent)));
-  if (target){ target.click(); await sleep(160); return true; }
+  ].filter(i => i.getClientRects().length > 0);
+
+  let target = menuItems.find(item => norm(item.textContent) === tn);
+  if (!target) target = menuItems.find(item => {
+    const t = norm(item.textContent);
+    return t && (t.includes(tn) || tn.includes(t));
+  });
+  if (!target) target = menuItems.find(item => {
+    const t = looseNorm(item.textContent);
+    return t && (t === tnLoose || t.includes(tnLoose) || tnLoose.includes(t));
+  });
+
+  if (target){ target.click(); await sleep(180); return true; }
   try{ document.body.click(); }catch{}
   return false;
 }
@@ -512,38 +667,41 @@ async function setFieldByLabel(container, labelRegexList, value){
   return false;
 }
 
+/* ⭐ BETTER RADIO FINDER */
 function findRadioGroupByKeyword(container, keywordRegex){
   if (!container) return null;
   const groups = [...container.querySelectorAll('.v-input--radio-group')];
   for (const g of groups){
     let questionText = '';
     questionText += ' ' + (g.innerText || '');
+    // Previous siblings walk
     let prev = g.previousElementSibling;
-    for (let i=0;i<3 && prev;i++, prev=prev.previousElementSibling){
+    for (let i=0;i<5 && prev;i++, prev=prev.previousElementSibling){
       if (prev.classList?.contains('v-input--radio-group')) break;
-      if (prev.tagName==='LABEL'){ questionText += ' ' + prev.textContent; break; }
-      const l = prev.querySelector?.(':scope > label, label');
-      if (l && l.textContent.trim().length > 2){ questionText += ' ' + l.textContent; break; }
+      const text = spaceNorm(prev.textContent);
+      if (text && text.length > 5 && text.length < 300){
+        questionText += ' ' + text;
+      }
+      const l = prev.querySelector?.(':scope > label, label, .v-label');
+      if (l && l.textContent.trim().length > 2){ questionText += ' ' + l.textContent; }
     }
+    // Parent chain
     let p = g.parentElement;
-    for (let d=0;d<2 && p && questionText.trim().length < 5;d++,p=p.parentElement){
+    for (let d=0;d<3 && p && questionText.trim().length < 10;d++,p=p.parentElement){
       let pp = p.previousElementSibling;
-      for (let j=0;j<2 && pp;j++,pp=pp.previousElementSibling){
+      for (let j=0;j<3 && pp;j++,pp=pp.previousElementSibling){
         if (pp.classList?.contains('v-input--radio-group')) break;
-        if (pp.tagName==='LABEL'){ questionText += ' ' + pp.textContent; break; }
-        const l = pp.querySelector?.(':scope > label, label');
-        if (l && l.textContent.trim().length > 2){ questionText += ' ' + l.textContent; break; }
+        const text = spaceNorm(pp.textContent);
+        if (text && text.length > 5 && text.length < 300) questionText += ' ' + text;
       }
     }
+    // Col-level
     const col = g.closest('.col,[class*="col-"]');
     if (col){
       for (const child of col.children){
         if (child === g || child.contains(g)) break;
-        if (child.tagName==='LABEL') questionText += ' ' + child.textContent;
-        else {
-          const l = child.querySelector?.(':scope > label');
-          if (l && l.textContent.trim().length > 2) questionText += ' ' + l.textContent;
-        }
+        const text = spaceNorm(child.textContent);
+        if (text && text.length > 5 && text.length < 300) questionText += ' ' + text;
       }
     }
     const txt = norm(questionText);
@@ -551,13 +709,86 @@ function findRadioGroupByKeyword(container, keywordRegex){
   }
   return null;
 }
+
+/* ⭐ RADIO LABEL FINDER (label sibling, for-attr, aria-label) */
+function getRadioLabel(r){
+  if (!r) return '';
+  // 1. wrapping label
+  let lbl = r.closest('label');
+  if (lbl && spaceNorm(lbl.textContent)) return lbl.textContent;
+  // 2. for=id
+  if (r.id){
+    try {
+      const forLbl = document.querySelector(`label[for="${CSS.escape(r.id)}"]`);
+      if (forLbl && spaceNorm(forLbl.textContent)) return forLbl.textContent;
+    } catch {}
+  }
+  // 3. aria-label
+  if (r.getAttribute && r.getAttribute('aria-label')) return r.getAttribute('aria-label');
+  // 4. next sibling label
+  let sib = r.nextElementSibling;
+  for (let i = 0; i < 4 && sib; i++, sib = sib.nextElementSibling){
+    if (sib.tagName === 'LABEL') return sib.textContent;
+    if (sib.classList?.contains('v-label')) return sib.textContent;
+    const innerL = sib.querySelector?.('label, .v-label');
+    if (innerL && spaceNorm(innerL.textContent)) return innerL.textContent;
+  }
+  // 5. parent's other children
+  const parent = r.parentElement;
+  if (parent){
+    for (const child of parent.children){
+      if (child === r) continue;
+      if (child.tagName === 'LABEL') return child.textContent;
+      if (child.classList?.contains('v-label')) return child.textContent;
+    }
+  }
+  // 6. wrapper's label
+  const wrapper = r.closest('.v-radio, .v-input--selection-controls__input, .v-input--radio-group__input');
+  if (wrapper){
+    const l = wrapper.querySelector('label, .v-label');
+    if (l && spaceNorm(l.textContent)) return l.textContent;
+    // fallback: wrapper's text minus input
+    const wrapperText = spaceNorm(wrapper.textContent);
+    if (wrapperText && wrapperText.length < 40) return wrapperText;
+  }
+  return '';
+}
+
+/* ⭐ RADIO CLICK TRIGGER (multiple ways) */
+function triggerRadioClick(radio){
+  if (!radio) return;
+  if (radio.checked) return;
+  // Try wrapper clicks first (Vuetify often needs this)
+  const wrappers = [
+    radio.closest('.v-radio'),
+    radio.closest('.v-input--selection-controls__input'),
+    radio.closest('.v-input--radio-group__input')
+  ].filter(Boolean);
+  for (const w of wrappers){
+    try {
+      w.click();
+      if (radio.checked) return;
+    } catch {}
+  }
+  // Direct click
+  try { radio.click(); } catch {}
+  // Dispatch events
+  try {
+    radio.dispatchEvent(new Event('change', {bubbles: true}));
+    radio.dispatchEvent(new Event('input', {bubbles: true}));
+    radio.dispatchEvent(new Event('click', {bubbles: true}));
+  } catch {}
+}
+
 function setRadioInGroup(group, optionLabelRegex){
   if (!group) return false;
   const radios = [...group.querySelectorAll('input[type="radio"]')];
-  const target = radios.find(r=>optionLabelRegex.test(norm(r.closest('label')?.innerText||r.parentElement?.innerText||'')));
-  if (target){
-    if (!target.checked){ target.click(); try{target.dispatchEvent(new Event('change',{bubbles:true}));}catch{} }
-    return true;
+  for (const r of radios){
+    const lbl = getRadioLabel(r);
+    if (optionLabelRegex.test(norm(lbl)) || optionLabelRegex.test(spaceNorm(lbl))){
+      triggerRadioClick(r);
+      return true;
+    }
   }
   return false;
 }
@@ -677,6 +908,7 @@ async function fillStep4(){
   return n;
 }
 
+/* ⭐ MFS WITH VARIANTS */
 async function fillStep5(){
   const root = getActiveFormRoot(); let n = 0; const tried = [];
   const comp = getCompleteMemberIndices();
@@ -687,7 +919,6 @@ async function fillStep5(){
     [/নারীসদস্যসংখ্যা/, en2bn(countF), 'নারী'],
     [/হিজড়াসদস্যসংখ্যা|হিজড়াসদস্যসংখ্যা/, '০', 'হিজড়া'],
     [/সমাজসেবা/, state.step5.social, 'সমাজসেবা'],
-    [/মোবাইলব্যাংকিং/, state.step5.mfs, 'MFS'],
     [/বিদেশে.*পুরুষ/, state.step5.abroadMale, 'বিদেশপুরুষ'],
     [/বিদেশে.*মহিলা|বিদেশে.*নারী/, state.step5.abroadFemale, 'বিদেশমহিলা'],
     [/বিদেশে.*হিজড়া|বিদেশে.*হিজড়া/, state.step5.abroadThird, 'বিদেশহিজড়া']
@@ -696,6 +927,33 @@ async function fillStep5(){
     if (await trySetField(root, [re], val, key, tried)) n++;
     await sleep(140);
   }
+
+  // ⭐ MFS with multiple variants
+  const mfsLabelRe = [/মোবাইলব্যাংকিং|মোবাইল ব্যাংকিং|এমএফএস|mfs/i];
+  const mfsVariants = [
+    state.step5.mfs,
+    'কোন হিসাব খোলা নেই',
+    'কোনো হিসাব খোলা নেই',
+    'কোন হিসাব নেই',
+    'কোনো হিসাব নেই',
+    'মোবাইল ব্যাংকিং হিসাব নেই',
+    'হিসাব নেই',
+    'নেই'
+  ];
+  let mfsOk = false;
+  for (const opt of mfsVariants){
+    if (await setFieldByLabel(root, mfsLabelRe, opt)){ mfsOk = true; break; }
+    await sleep(80);
+  }
+  if (!mfsOk){
+    for (const opt of mfsVariants){
+      if (await setFieldByLabel(document.body, mfsLabelRe, opt)){ mfsOk = true; break; }
+      await sleep(80);
+    }
+  }
+  if (mfsOk) n++;
+  tried.push('MFS:' + (mfsOk ? 'OK' : 'MISS'));
+
   dlog('step5:', tried.join(' | '));
   if (n===0) state.failedSteps[5] = 'ফিল্ড মেলেনি ['+tried.join(',')+']';
   return n;
@@ -776,7 +1034,6 @@ async function fillPortalStep9(){
   const root = getActiveFormRoot();
   const nums = [...root.querySelectorAll('input[type="number"]')];
   const s9 = {...state.step9};
-
   if (hasAnyStudent()){
     s9.education = 200;
     s9.food = 1000;
@@ -784,7 +1041,6 @@ async function fillPortalStep9(){
     s9.education = 0;
     s9.food = 1200;
   }
-
   const vals = [s9.food,s9.medical,s9.education,s9.housing,s9.clothing,s9.income,s9.savings,s9.debt,s9.other];
   let n = 0;
   for (let i=0;i<Math.min(nums.length,vals.length);i++){ if (setNativeValue(nums[i], vals[i])) n++; }
@@ -793,7 +1049,6 @@ async function fillPortalStep9(){
   return n;
 }
 
-/* ===== ধাপ ৮: সদস্য কার্ড ===== */
 function getPortalMemberBlocks(){
   const cards = [...document.querySelectorAll('.fm-member-card')];
   if (cards.length>=1) return cards;
@@ -812,6 +1067,7 @@ function getPortalMemberBlocks(){
   return blocks.filter((b,i,a)=>a.indexOf(b)===i);
 }
 
+/* ⭐ STEP 8 — improved student + 4 radios */
 async function fillOnePortalMemberCard(card, idx){
   const m = state.members[idx]; if (!m) return 0;
   let n = 0;
@@ -839,12 +1095,18 @@ async function fillOnePortalMemberCard(card, idx){
   if (await setFieldByLabel(card, [/বাৎসরিকআয়|বার্ষিকআয়|আয়/], m.income)) n++;
 
   if (setRadioGroupByKeyword(card, /পরিচয়পত্রেরধরন|পরিচয়পত্রেরধরন/, m.idType==='2'?/জন্ম/:/জাতীয়|এনআইডি/)) n++;
-  if (setRadioGroupByKeyword(card, /বর্তমানেশিক্ষার্থী|শিক্ষার্থী/, m.isStudent==='হ্যাঁ'?/হ্যাঁ|হ্যা/:/না/)) n++;
 
-  if (setRadioGroupByKeyword(card, /সরকারিচাকুরিজীবী|MPO/, /না/)) n++;
-  if (setRadioGroupByKeyword(card, /সদস্যপ্রতিবন্ধীকিনা/, /না/)) n++;
-  if (setRadioGroupByKeyword(card, /সামাজিকনিরাপত্তাকর্মসূচি/, /না/)) n++;
-  if (setRadioGroupByKeyword(card, /সমাজসেবাঅধিদপ্তর/, /না/)) n++;
+  // ⭐ Student radio — broadened keywords + Yes/No
+  const isStu = m.isStudent === 'হ্যাঁ';
+  const stuKeywords = /বর্তমানেশিক্ষার্থী|শিক্ষার্থী|শিক্ষাপ্রতিষ্ঠানে|অধ্যয়নরত|অধ্যয়ন/i;
+  const stuOptRe = isStu ? /হ্যাঁ|হ্যা|yes|true/i : /^না$|না|no|false/i;
+  if (setRadioGroupByKeyword(card, stuKeywords, stuOptRe)) n++;
+
+  // ⭐ 4 radios — case-insensitive, multiple click paths
+  if (setRadioGroupByKeyword(card, /সরকারিচাকুরিজীবী|mpo/i, /না/)) n++;
+  if (setRadioGroupByKeyword(card, /সদস্যপ্রতিবন্ধী|প্রতিবন্ধীকিনা|প্রতিবন্ধী/i, /না/)) n++;
+  if (setRadioGroupByKeyword(card, /সামাজিকনিরাপত্তা|সামাজিক নিরাপত্তা/i, /না/)) n++;
+  if (setRadioGroupByKeyword(card, /সমাজসেবাঅধিদপ্তর|সমাজসেবা/i, /না/)) n++;
 
   return n;
 }
@@ -866,14 +1128,14 @@ async function fillStep8(targetIdx=0){
       state.applied[memberNum] = true;
       dlog('member', memberNum, 'filled:', c);
     }catch(e){ dlog('member', memberNum, 'err:', e.message); }
-    await sleep(180);
+    await sleep(200);
   }
   if (total===0) state.failedSteps[8]='সদস্য কার্ডে কোনো ফিল্ড বসেনি';
   save();
   return total;
 }
 
-/* ================= THEMES (14 total) ================= */
+/* ================= THEMES ================= */
 const THEMES = {
   sage:   {bg:'linear-gradient(155deg,rgba(220,247,232,.62),rgba(16,122,86,.48) 55%,rgba(11,36,28,.88))',accent:'linear-gradient(135deg,#0f8a57,#19b374)',ink:'#f4fff9',card:'rgba(255,255,255,.18)',border:'rgba(255,255,255,.36)',glow:'0 0 24px rgba(25,179,116,.35)'},
   sunset: {bg:'linear-gradient(155deg,rgba(255,112,82,.52),rgba(124,58,237,.45) 55%,rgba(20,24,42,.88))',accent:'linear-gradient(135deg,#ff7a59,#7c5cff)',ink:'#ffffff',card:'rgba(255,255,255,.16)',border:'rgba(255,255,255,.32)',glow:'0 0 24px rgba(124,92,255,.35)'},
@@ -905,38 +1167,40 @@ function paintShell(){
   <style>
     :host{all:initial;font-family:"Hind Siliguri","Noto Sans Bengali",system-ui,sans-serif}
     .wrap{position:fixed;right:8px;top:8px;width:480px;max-width:calc(100vw - 16px);max-height:75vh;display:flex;flex-direction:column;pointer-events:auto;transform:scale(${state.scale/100});transform-origin:top right;color:${th.ink};background:${th.bg};backdrop-filter:blur(22px) saturate(180%);-webkit-backdrop-filter:blur(22px) saturate(180%);border:1.5px solid ${th.border};border-radius:24px;box-shadow:0 24px 64px rgba(0,0,0,0.45),inset 0 1px 0 rgba(255,255,255,0.5),${th.glow};overflow:hidden;transition:transform .15s ease}
-    .hdr{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:12px 14px;background:linear-gradient(135deg,rgba(255,255,255,.22),rgba(255,255,255,.08));border-bottom:1px solid ${th.border};user-select:none;backdrop-filter:blur(10px);position:relative}
+    .hdr{display:flex;align-items:center;justify-content:space-between;gap:6px;padding:10px 12px;background:linear-gradient(135deg,rgba(255,255,255,.22),rgba(255,255,255,.08));border-bottom:1px solid ${th.border};user-select:none;backdrop-filter:blur(10px);position:relative}
     .hdr::before{content:'';position:absolute;inset:0;background:radial-gradient(circle at 20% 30%,rgba(255,255,255,.16),transparent 60%);pointer-events:none}
-    .brand{display:flex;align-items:center;gap:8px;flex-shrink:0;position:relative;z-index:1}
-    .brand .logo{width:34px;height:34px;border-radius:50%;background:${th.accent};display:flex;align-items:center;justify-content:center;font-weight:900;font-size:15px;box-shadow:0 4px 14px rgba(0,0,0,.35);animation:logoPulse 2.5s ease-in-out infinite}
+    .brand{display:flex;align-items:center;gap:6px;flex-shrink:0;position:relative;z-index:1}
+    .brand .logo{width:30px;height:30px;border-radius:50%;background:${th.accent};display:flex;align-items:center;justify-content:center;font-weight:900;font-size:13px;box-shadow:0 4px 14px rgba(0,0,0,.35);animation:logoPulse 2.5s ease-in-out infinite}
     @keyframes logoPulse{0%,100%{transform:scale(1)}50%{transform:scale(1.06)}}
-    .brand .name{font-weight:900;font-size:15px;letter-spacing:.5px}
-    .brand .ver{font-size:9.5px;background:rgba(255,255,255,.28);padding:2px 7px;border-radius:999px;border:1px solid ${th.border};font-weight:700}
-    .dash-btn{flex:0 1 auto;margin:0 auto;border:1.5px solid rgba(255,255,255,.6);background:linear-gradient(135deg,rgba(255,255,255,.28),rgba(255,255,255,.14));color:#fff;padding:9px 18px;border-radius:999px;font-weight:800;font-size:13px;cursor:pointer;display:flex;align-items:center;gap:6px;box-shadow:0 4px 14px rgba(0,0,0,.25);transition:all .2s;position:relative;z-index:1;letter-spacing:.3px}
+    .brand .name{font-weight:900;font-size:13px;letter-spacing:.4px}
+    .brand .ver{font-size:8.5px;background:rgba(255,255,255,.28);padding:1px 6px;border-radius:999px;border:1px solid ${th.border};font-weight:700}
+    .dash-btn{flex:0 1 auto;margin:0 auto;border:1.5px solid rgba(255,255,255,.6);background:linear-gradient(135deg,rgba(255,255,255,.28),rgba(255,255,255,.14));color:#fff;padding:6px 12px;border-radius:999px;font-weight:800;font-size:11px;cursor:pointer;display:flex;align-items:center;gap:4px;box-shadow:0 4px 14px rgba(0,0,0,.25);transition:all .2s;position:relative;z-index:1;letter-spacing:.2px;white-space:nowrap}
     .dash-btn:hover{transform:translateY(-1px);box-shadow:0 6px 18px rgba(0,0,0,.35)}
     .dash-btn:active{transform:scale(.97)}
-    .hdr-right{display:flex;gap:4px;flex-shrink:0;position:relative;z-index:1}
-    .ibtn{border:1.5px solid rgba(255,255,255,.5);background:rgba(255,255,255,.20);color:#fff;border-radius:999px;padding:5px 10px;font-size:12px;cursor:pointer;font-weight:700;transition:all .12s;min-height:32px;min-width:32px;display:flex;align-items:center;justify-content:center}
+    .hdr-right{display:flex;gap:3px;flex-shrink:0;position:relative;z-index:1}
+    .ibtn{border:1.5px solid rgba(255,255,255,.5);background:rgba(255,255,255,.20);color:#fff;border-radius:999px;padding:3px 7px;font-size:11px;cursor:pointer;font-weight:700;transition:all .12s;min-height:28px;min-width:28px;display:flex;align-items:center;justify-content:center}
     .ibtn:active{transform:scale(.94)}
     .ibtn.on{background:#fff;color:#0f291e;font-weight:800}
     .ibtn.close-all{background:rgba(220,38,38,.45);border-color:#ef4444}
     .ibtn.close-all:hover{background:#dc2626}
     .ibtn.reset{border-color:#f59e0b;background:rgba(245,158,11,.32)}
-    .toolstrip{display:flex;gap:5px;align-items:center;justify-content:center;padding:8px 12px;background:rgba(0,0,0,.22);border-bottom:1px solid ${th.border};flex-wrap:wrap;position:relative;z-index:2}
-    .themeSel{border:1.5px solid rgba(255,255,255,.45);background:rgba(0,0,0,.32);color:#fff;border-radius:999px;padding:5px 8px;font-size:11px;font-weight:700;max-width:88px;cursor:pointer}
+    .ibtn.move{border-color:#8b5cf6;background:rgba(139,92,246,.32)}
+    .ibtn.hist{border-color:#06b6d4;background:rgba(6,182,212,.32)}
+    .toolstrip{display:flex;gap:4px;align-items:center;justify-content:center;padding:7px 10px;background:rgba(0,0,0,.22);border-bottom:1px solid ${th.border};flex-wrap:wrap;position:relative;z-index:2}
+    .themeSel{border:1.5px solid rgba(255,255,255,.45);background:rgba(0,0,0,.32);color:#fff;border-radius:999px;padding:4px 7px;font-size:10.5px;font-weight:700;max-width:78px;cursor:pointer}
     .themeSel option{background:#1e293b;color:#fff}
     .step-pill{display:flex;align-items:center;gap:8px;padding:6px 14px;margin:8px 12px 0;border-radius:999px;background:${th.accent};color:#fff;font-weight:800;font-size:12.5px;align-self:flex-start;box-shadow:0 4px 14px rgba(0,0,0,.22);position:relative;overflow:hidden}
     .step-pill::before{content:'';position:absolute;inset:0;background:linear-gradient(90deg,transparent,rgba(255,255,255,.3),transparent);animation:shine 3s linear infinite}
     @keyframes shine{0%{transform:translateX(-100%)}100%{transform:translateX(100%)}}
     .step-pill b{font-size:19px;line-height:1;background:rgba(255,255,255,0.28);padding:1px 9px;border-radius:999px;position:relative}
-    .strip{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;padding:9px 11px;background:rgba(0,0,0,.22);border-bottom:1px solid ${th.border};position:relative;z-index:2}
-    .sbtn{padding:8px 5px;border-radius:12px;border:1.5px solid rgba(255,255,255,.45);background:rgba(255,255,255,.14);color:#fff;font-weight:700;font-size:11px;cursor:pointer;text-align:center;line-height:1.25;position:relative;transition:all .18s;min-height:44px;display:flex;align-items:center;justify-content:center;box-shadow:0 2px 6px rgba(0,0,0,.15)}
+    .strip{display:grid;grid-template-columns:repeat(4,1fr);gap:5px;padding:8px 10px;background:rgba(0,0,0,.22);border-bottom:1px solid ${th.border};position:relative;z-index:2}
+    .sbtn{padding:7px 4px;border-radius:11px;border:1.5px solid rgba(255,255,255,.45);background:rgba(255,255,255,.14);color:#fff;font-weight:700;font-size:10.5px;cursor:pointer;text-align:center;line-height:1.2;position:relative;transition:all .18s;min-height:40px;display:flex;align-items:center;justify-content:center}
     .sbtn:active{transform:scale(.96)}
     .sbtn.no-autofill{border:2px solid #dc2626;background:rgba(220,38,38,0.28)}
     .sbtn.active{background:${th.accent};color:#fff;border-color:#fff;transform:scale(1.04);box-shadow:0 4px 14px rgba(0,0,0,.30)}
     .sbtn.active.no-autofill{background:#dc2626;color:#fff;border-color:#fff}
     .sbtn.fail{border:2px solid #f59e0b;background:rgba(245,158,11,.42);animation:pulseFail 1.2s infinite}
-    .sbtn.fail::after{content:'!';position:absolute;top:-5px;right:-4px;background:#ef4444;color:#fff;border-radius:50%;width:15px;height:15px;font-size:10px;line-height:15px;text-align:center;font-weight:900;border:1.5px solid #fff}
+    .sbtn.fail::after{content:'!';position:absolute;top:-5px;right:-4px;background:#ef4444;color:#fff;border-radius:50%;width:14px;height:14px;font-size:9px;line-height:14px;text-align:center;font-weight:900;border:1.5px solid #fff}
     @keyframes pulseFail{0%,100%{box-shadow:0 0 0 0 rgba(245,158,11,.6)}50%{box-shadow:0 0 0 6px rgba(245,158,11,0)}}
     .body{padding:10px;overflow-y:auto;display:flex;flex-direction:column;gap:10px;flex:1}
     .card{background:${th.card};border:1px solid ${th.border};border-radius:16px;padding:10px;display:flex;flex-direction:column;gap:8px;backdrop-filter:blur(10px)}
@@ -991,14 +1255,29 @@ function paintShell(){
     .diag button{border:0;border-radius:8px;padding:6px 10px;font-weight:700;cursor:pointer;margin-bottom:6px;background:#059669;color:#fff}
     .miniDock{position:fixed;right:14px;bottom:14px;display:none;align-items:center;gap:8px;padding:8px 14px;border-radius:999px;background:${th.accent};color:#fff;font-weight:800;font-size:12px;box-shadow:0 10px 24px rgba(0,0,0,.4);cursor:pointer;pointer-events:auto;border:1.5px solid #fff;z-index:2147483646}
     .miniDock.show{display:flex}
+    /* History modal */
+    .history-modal{position:absolute;inset:0;background:rgba(0,0,0,0.95);z-index:40;border-radius:24px;display:flex;flex-direction:column;color:#fff;padding:0}
+    .history-header{display:flex;justify-content:space-between;align-items:center;padding:12px 16px;background:rgba(255,255,255,.10);border-bottom:1px solid rgba(255,255,255,.20);gap:8px;flex-wrap:wrap}
+    .history-header h3{margin:0;font-size:15px;font-weight:900}
+    .history-list{flex:1;overflow-y:auto;padding:12px;display:flex;flex-direction:column;gap:10px}
+    .history-item{background:rgba(255,255,255,.10);border:1px solid rgba(255,255,255,.20);border-radius:12px;padding:10px}
+    .hist-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;gap:8px}
+    .hist-head b{font-size:13px}
+    .hist-count{font-size:10.5px;background:rgba(255,255,255,.20);padding:2px 8px;border-radius:999px;font-weight:700;white-space:nowrap}
+    .hist-meta{font-size:10px;opacity:.75;margin-bottom:6px}
+    .hist-members{display:flex;flex-wrap:wrap;gap:4px;margin-bottom:8px}
+    .hmember{font-size:10px;background:rgba(255,255,255,.15);padding:2px 6px;border-radius:6px;border:1px solid rgba(255,255,255,.20)}
+    .hist-actions{display:flex;gap:6px;justify-content:flex-end}
   </style>
   <div class="wrap" id="wrap">
     <div class="hdr" id="hdr">
       <div class="brand"><span class="logo">A</span><span class="name">AL MUHID</span><span class="ver">PRO v${VERSION}</span></div>
       <button class="dash-btn" id="dashBtn">📊 ড্যাশবোর্ড ${state.dashboardOpen?'▾':'▸'}</button>
       <div class="hdr-right">
+        <button class="ibtn hist" id="histBtn" title="অটোফিল হিস্ট্রি">📜</button>
+        <button class="ibtn move" id="moveBtn" title="পজিশন পরিবর্তন">⤢</button>
         <button class="ibtn reset" id="resetBtn" title="সম্পূর্ণ রিসেট">🔄</button>
-        <button class="ibtn" id="closeBtn" title="মিনিমাইজ (ব্যাকগ্রাউন্ডে চলবে)">✖</button>
+        <button class="ibtn" id="closeBtn" title="মিনিমাইজ">✖</button>
         <button class="ibtn close-all" id="closeAllBtn" title="সম্পূর্ণ বন্ধ">⏹</button>
       </div>
     </div>
@@ -1007,7 +1286,7 @@ function paintShell(){
       <select class="themeSel" id="themeSel">${THEME_KEYS.map(k=>`<option value="${k}" ${state.theme===k?'selected':''}>${k}</option>`).join('')}</select>
       <button class="ibtn" id="zoomOut" title="ছোট">−</button>
       <button class="ibtn" id="zoomIn" title="বড়">+</button>
-      <button class="ibtn ${state.autoSync?'on':''}" id="syncBtn" title="ধাপ পরিবর্তনে অটো-ফিল">Sync</button>
+      <button class="ibtn ${state.autoSync?'on':''}" id="syncBtn" title="অটো-সিংক">Sync</button>
       <button class="ibtn" id="diagBtn" title="Diagnostic">🔍</button>
     </div>
     <div class="step-pill"><span id="stepName">যাচাইকরণ</span><b id="stepNum">১</b></div>
@@ -1017,14 +1296,13 @@ function paintShell(){
   </div>
   <div class="miniDock" id="miniDock"><span>A</span><span>AL MUHID</span><span id="dockStep" style="background:rgba(255,255,255,.25);padding:1px 8px;border-radius:999px;">১</span></div>`;
   bindChrome();
+  applyPosition(state.posIndex || 0);
   renderStrip();
   renderBody();
 }
 
 function bindChrome(){
   const wrap = $('wrap');
-
-  // Restore minimized state on load
   if (state.minimized){
     wrap.classList.add('hide');
     const md = $('miniDock'); if (md) md.classList.add('show');
@@ -1044,19 +1322,26 @@ function bindChrome(){
   $('zoomIn').onclick = ()=>{ state.scale=Math.min(135, state.scale+10); save(); $('wrap').style.transform=`scale(${state.scale/100})`; };
   $('zoomOut').onclick = ()=>{ state.scale=Math.max(70, state.scale-10); save(); $('wrap').style.transform=`scale(${state.scale/100})`; };
 
-  // 🔄 Reset button
+  $('histBtn').onclick = showHistory;
+
+  $('moveBtn').onclick = ()=>{
+    state.posIndex = ((state.posIndex || 0) + 1) % 4;
+    save();
+    applyPosition(state.posIndex);
+    const names = ['টপ-রাইট','টপ-লেফট','বটম-লেফট','বটম-রাইট'];
+    $('st').textContent = 'পজিশন: ' + names[state.posIndex];
+  };
+
   $('resetBtn').onclick = fullReset;
 
-  // ✖ Minimize (keep running in background)
   $('closeBtn').onclick = ()=>{
     state.minimized = true;
     save();
     wrap.classList.add('hide');
     const md = $('miniDock'); if (md) md.classList.add('show');
-    const st = $('st'); if (st) st.textContent = 'মিনিমাইজ — ব্যাকগ্রাউন্ডে চলছে';
+    $('st').textContent = 'মিনিমাইজ — ব্যাকগ্রাউন্ডে চলছে';
   };
 
-  // ⏹ Full close (stop everything)
   $('closeAllBtn').onclick = ()=>{
     if (!confirm('উইজেট সম্পূর্ণ বন্ধ করবেন?\n\n• ব্যাকগ্রাউন্ড প্রসেস বন্ধ হবে\n• পুনরায় চালাতে bookmarklet ট্যাপ করুন')) return;
     fullClose();
@@ -1075,7 +1360,7 @@ function fullClose(){
 }
 
 function fullReset(){
-  if (!confirm('⚠️ সম্পূর্ণ রিসেট করবেন?\n\n• সব সদস্য ডেটা মুছে যাবে\n• সব সেটিংস মুছে যাবে\n• পুনরুদ্ধার করা যাবে না\n\nনিশ্চিত?')) return;
+  if (!confirm('⚠️ সম্পূর্ণ রিসেট করবেন?\n\n• সব সদস্য ডেটা মুছে যাবে\n• সব সেটিংস মুছে যাবে\n• হিস্ট্রিও মুছে যাবে\n• পুনরুদ্ধার করা যাবে না\n\nনিশ্চিত?')) return;
   try {
     localStorage.removeItem(STORAGE_KEY);
     OLD_KEYS.forEach(k => { try { localStorage.removeItem(k); } catch {} });
@@ -1098,6 +1383,8 @@ function showDiagnostic(){
     'completeMembers: '+JSON.stringify(comp),
     'portalBlocks: '+getPortalMemberBlocks().length,
     'hasStudent: '+hasAnyStudent(),
+    'historyCount: '+(state.history||[]).length,
+    'posIndex: '+(state.posIndex||0),
     'failedSteps: '+JSON.stringify(state.failedSteps),
     'dashboardOpen: '+state.dashboardOpen,
     'minimized: '+state.minimized,
@@ -1298,10 +1585,9 @@ function bindBodyEvents(){
     $('st').textContent = 'OCR ইনপুট ক্লিয়ার হয়েছে';
   };
 
-  // Duplicate close button inside dashboard
   const closeAllBtn2 = $('closeAllBtn2');
   if (closeAllBtn2) closeAllBtn2.onclick = ()=>{
-    if (!confirm('উইজেট সম্পূর্ণ বন্ধ করবেন?\n\n• ব্যাকগ্রাউন্ড প্রসেস বন্ধ হবে\n• পুনরায় চালাতে bookmarklet ট্যাপ করুন')) return;
+    if (!confirm('উইজেট সম্পূর্ণ বন্ধ করবেন?')) return;
     fullClose();
   };
 
@@ -1392,6 +1678,8 @@ async function autoSyncAll(){
     save(); renderStrip();
     await sleep(280);
   }
+  // ⭐ Save history on success
+  if (total > 0) saveHistory();
   paintShell();
   const firstFail = Object.keys(state.failedSteps)[0];
   if (firstFail){
@@ -1399,7 +1687,7 @@ async function autoSyncAll(){
     $('st').textContent = `⚠ ধাপ ${en2bn(firstFail)} ব্যর্থ — ম্যানুয়ালি যাচাই করুন`;
   } else {
     state.step = 9; save(); goToPortalStep(9); paintShell();
-    $('st').textContent = `✅ অটো-সিংক সম্পন্ন (মোট ${total}টি ফিল্ড)`;
+    $('st').textContent = `✅ অটো-সিংক সম্পন্ন (${total}টি ফিল্ড) · হিস্ট্রিতে সেভ`;
   }
 }
 
@@ -1450,7 +1738,7 @@ function syncPortalStep(force=false){
   }
 }
 
-window.__AL_MUHID_DEBUG = ()=>{ console.log('STATE',state); console.log('complete',getCompleteMemberIndices()); console.log('failed',state.failedSteps); console.log('hasStudent',hasAnyStudent()); return 'debug printed'; };
+window.__AL_MUHID_DEBUG = ()=>{ console.log('STATE',state); console.log('complete',getCompleteMemberIndices()); console.log('failed',state.failedSteps); console.log('hasStudent',hasAnyStudent()); console.log('history',state.history.length); return 'debug printed'; };
 
 document.body.appendChild(host);
 paintShell();

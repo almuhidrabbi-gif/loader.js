@@ -4,7 +4,7 @@
 const HOST_ID = 'al-muhid-pro-host';
 if (document.getElementById(HOST_ID)) return;
 
-const STORAGE_KEY = 'al_muhid_pro_v7_final';
+const STORAGE_KEY = 'al_muhid_pro_v71';
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const bn2en = s => String(s || '').replace(/[০-৯]/g, d => '০১২৩৪৫৬৭৮৯'.indexOf(d));
 const en2bn = n => String(n).replace(/\d/g, d => '০১২৩৪৫৬৭৮৯'[d]);
@@ -15,294 +15,257 @@ const norm = s => String(s || '').normalize('NFC')
 const spaceNorm = s => String(s || '').replace(/\s+/g, ' ').trim();
 
 const STEPS = [
-  { id: 1,  name: 'যাচাইকরণ',            noAutofill: false, tab: '0' },
-  { id: 2,  name: 'ব্যক্তিগত তথ্য',        noAutofill: false, tab: '1' },
-  { id: 3,  name: 'ছবি ও সনাক্তকরণ',       noAutofill: true,  tab: '9' },
-  { id: 4,  name: 'যোগাযোগের তথ্য',        noAutofill: false, tab: '2' },
-  { id: 5,  name: 'প্রোগ্রাম অনুযায়ী তথ্য', noAutofill: false, tab: '3' },
-  { id: 6,  name: 'ব্যাংক/এমএফএস তথ্য',    noAutofill: false, tab: '4' },
-  { id: 7,  name: 'যোগ্যতার অন্যান্য তথ্য', noAutofill: false, tab: '5' },
-  { id: 8,  name: 'পারিবারিক তথ্য',        noAutofill: false, tab: '6' },
-  { id: 9,  name: 'অর্থ ব্যবহার',          noAutofill: false, tab: '10' },
-  { id: 10, name: 'অতিরিক্ত তথ্য',         noAutofill: true,  tab: '7' },
-  { id: 11, name: 'সম্মতি ও ঘোষণা',        noAutofill: true,  tab: '11' }
+  { id:1,  name:'যাচাইকরণ',            noAutofill:false, tab:'0' },
+  { id:2,  name:'ব্যক্তিগত তথ্য',        noAutofill:false, tab:'1' },
+  { id:3,  name:'ছবি ও সনাক্তকরণ',       noAutofill:true,  tab:'9' },
+  { id:4,  name:'যোগাযোগের তথ্য',        noAutofill:false, tab:'2' },
+  { id:5,  name:'প্রোগ্রাম অনুযায়ী তথ্য', noAutofill:false, tab:'3' },
+  { id:6,  name:'ব্যাংক/এমএফএস তথ্য',    noAutofill:false, tab:'4' },
+  { id:7,  name:'যোগ্যতার অন্যান্য তথ্য', noAutofill:false, tab:'5' },
+  { id:8,  name:'পারিবারিক তথ্য',        noAutofill:false, tab:'6' },
+  { id:9,  name:'অর্থ ব্যবহার',          noAutofill:false, tab:'10' },
+  { id:10, name:'অতিরিক্ত তথ্য',         noAutofill:true,  tab:'7' },
+  { id:11, name:'সম্মতি ও ঘোষণা',        noAutofill:true,  tab:'11' }
 ];
 
 const MEMBER_COLORS = {
-  1: { main: '#2563eb', tint: '#eff6ff' },
-  2: { main: '#059669', tint: '#ecfdf5' },
-  3: { main: '#7c3aed', tint: '#f5f3ff' },
-  4: { main: '#d97706', tint: '#fffbeb' },
-  5: { main: '#db2777', tint: '#fdf2f8' }
+  1:{main:'#2563eb',tint:'#eff6ff'}, 2:{main:'#059669',tint:'#ecfdf5'},
+  3:{main:'#7c3aed',tint:'#f5f3ff'}, 4:{main:'#d97706',tint:'#fffbeb'},
+  5:{main:'#db2777',tint:'#fdf2f8'}
 };
 
 const EDU_OPTS = [
-  'নিরক্ষর/কোনো শিক্ষা প্রতিষ্ঠানে যায়নি',
-  'প্লে / নার্সারি / কেজি / প্রাক-প্রাথমিক',
-  '১ম শ্রেণির শিক্ষার্থী',
-  '১ম–৪র্থ শ্রেণি পাশ',
-  '৫ম/পিইসি/ইবতেদায়ী',
-  '৬ষ্ঠ–৭ম',
-  'অষ্টম শ্রেণি / জেএসসি / জেডিসি',
-  '৯ম',
-  'এসএসসি / দাখিল / ও-লেভেল',
-  'এইচএসসি / আলিম / এ-লেভেল',
-  'স্নাতক (সম্মান)',
-  'স্নাতকোত্তর / কামিল',
-  'পিএইচডি',
-  'এমবিবিএস/বিডিএস',
-  'নার্সিং/মিডওয়াইফারি',
-  'ইঞ্জিনিয়ারিং (বিএসসি+)'
+  'নিরক্ষর/কোনো শিক্ষা প্রতিষ্ঠানে যায়নি','প্লে / নার্সারি / কেজি / প্রাক-প্রাথমিক',
+  '১ম শ্রেণির শিক্ষার্থী','১ম–৪র্থ শ্রেণি পাশ','৫ম/পিইসি/ইবতেদায়ী','৬ষ্ঠ–৭ম',
+  'অষ্টম শ্রেণি / জেএসসি / জেডিসি','৯ম','এসএসসি / দাখিল / ও-লেভেল',
+  'এইচএসসি / আলিম / এ-লেভেল','স্নাতক (সম্মান)','স্নাতকোত্তর / কামিল',
+  'পিএইচডি','এমবিবিএস/বিডিএস','নার্সিং/মিডওয়াইফারি','ইঞ্জিনিয়ারিং (বিএসসি+)'
 ];
-const LIT_OPTS = ['পড়তে ও লিখতে পারেন', 'শুধু পড়তে পারেন', 'কোনোটিই পারেন না'];
+const LIT_OPTS = ['পড়তে ও লিখতে পারেন','শুধু পড়তে পারেন','কোনোটিই পারেন না'];
 const JOB_OPTS = [
-  'কৃষিকাজ (শস্য/মৎস্য/প্রাণী/বন)', 'ব্যবসা', 'বেসরকারি চাকরি', 'সরকারি চাকরি',
-  'কৃষি/অকৃষি দিনমজুর', 'গার্মেন্টস কর্মী', 'রিকশা/ভ্যানচালক', 'পরিবহন শ্রমিক',
-  'গৃহকর্মী', 'ছাত্র/ছাত্রী', 'শিক্ষানবিশ', 'বেকার', 'অবসরপ্রাপ্ত/পেনশনভোগী',
-  'বয়স্ক/অক্ষম/অসুস্থ', 'গৃহিণী', 'প্রযোজ্য নয় (শিশুদের ক্ষেত্রে)'
+  'কৃষিকাজ (শস্য/মৎস্য/প্রাণী/বন)','ব্যবসা','বেসরকারি চাকরি','সরকারি চাকরি',
+  'কৃষি/অকৃষি দিনমজুর','গার্মেন্টস কর্মী','রিকশা/ভ্যানচালক','পরিবহন শ্রমিক',
+  'গৃহকর্মী','ছাত্র/ছাত্রী','শিক্ষানবিশ','বেকার','অবসরপ্রাপ্ত/পেনশনভোগী',
+  'বয়স্ক/অক্ষম/অসুস্থ','গৃহিণী','প্রযোজ্য নয় (শিশুদের ক্ষেত্রে)'
 ];
-const HEALTH_OPTS = ['কর্মক্ষম', 'সম্পূর্ণ অক্ষম', 'আংশিক কর্মক্ষম', 'প্রতিবন্ধী'];
-const INCOME_OPTS = ['0', '8500', '36000', '85000', '110000', '150000', '230000'];
-const RELATION_OPTS = ['নিজ', 'স্বামী', 'স্ত্রী', 'পুত্র', 'কন্যা', 'পিতা', 'মাতা', 'ভাই', 'বোন', 'নাতি', 'নাতনি', 'অন্যান্য'];
-const MARITAL_OPTS = ['বিবাহিত', 'অবিবাহিত', 'বিধবা', 'বিপত্নীক', 'তালাকপ্রাপ্ত'];
-const RELIGION_OPTS = ['ইসলাম', 'হিন্দু', 'বৌদ্ধ', 'খ্রিষ্টান', 'অন্যান্য'];
+const HEALTH_OPTS = ['কর্মক্ষম','সম্পূর্ণ অক্ষম','আংশিক কর্মক্ষম','প্রতিবন্ধী'];
+const INCOME_OPTS = ['0','8500','36000','85000','110000','150000','230000'];
+const RELATION_OPTS = ['নিজ','স্বামী','স্ত্রী','পুত্র','কন্যা','পিতা','মাতা','ভাই','বোন','নাতি','নাতনি','অন্যান্য'];
+const MARITAL_OPTS = ['বিবাহিত','অবিবাহিত','বিধবা','বিপত্নীক','তালাকপ্রাপ্ত'];
+const RELIGION_OPTS = ['ইসলাম','হিন্দু','বৌদ্ধ','খ্রিষ্টান','অন্যান্য'];
 
-function emptyMember() {
-  return {
-    relation: '', nameBn: '', nameEn: '', idType: '1', idNo: '', dob: '',
-    gender: '', marital: '', religion: '', fatherBn: '', fatherEn: '', motherBn: '', motherEn: '',
-    literacy: '', education: '', isStudent: '', job: '', health: '', income: '', ruleTag: ''
-  };
+function emptyMember(){
+  return {relation:'',nameBn:'',nameEn:'',idType:'1',idNo:'',dob:'',gender:'',
+    marital:'',religion:'',fatherBn:'',fatherEn:'',motherBn:'',motherEn:'',
+    literacy:'',education:'',isStudent:'',job:'',health:'',income:'',ruleTag:'',idWarning:''};
 }
 
 const DEFAULTS = {
-  step: 1, activeMember: 1, theme: 'sage', scale: 100, minimized: false, autoSync: true,
-  elapsed: 0, pos: { x: null, y: null },
-  area: {
-    div: 'ময়মনসিংহ', dist: 'ময়মনসিংহ', areaType: 'উপজেলা', upazila: 'গৌরীপুর',
-    subLoc: 'গৌরীপুর', pourashava: 'GAURIPUR PAURASHAVA', ward: 'ওয়ার্ড নং ০২',
-    post: '2270', village: '', bank: 'সোনালী ব্যাংক', branch: 'গৌরীপুর শাখা',
-    mobile: '', sameAddress: true
-  },
-  step5: { social: 'না', mfs: 'বিকাশ', abroadMale: '০', abroadFemale: '০', abroadThird: '০' },
-  step7: {
-    ethnicity: 'না', residence: 'জেলা পৌরসভা', landOwnership: 'নিজস্ব',
-    spouseEdu: 'স্বামী নেই', separateKitchen: 'না', separateRoom: 'না',
-    roof: 'টিন/কাঠ', wall: 'টিন/কাঠের', water: 'টিউবওয়েল',
-    fuel: 'খড়/পাতা', lpg: '০ কেজি', toilet: 'স্যানিটারি/উত্তর ল্যাট্রিন',
-    electricity: 'জাতীয় গ্রিড', landSize: '০.০০ একর বা তার কম',
-    foreignRemittance: 'না', workType: 'অকৃষি খাতে শ্রম', diesel: '০ কেজি', roomCount: '১',
-    assets: ['মোবাইল ফোন', 'খাট', 'বৈদ্যুতিক পাখা', 'টিউবওয়েল']
-  },
-  step9: { food: 1200, medical: 200, education: 0, housing: 300, clothing: 500, income: 0, savings: 200, debt: 100, other: 0 },
-  members: { 1: emptyMember(), 2: emptyMember(), 3: emptyMember(), 4: emptyMember(), 5: emptyMember() },
-  applied: { 1: false, 2: false, 3: false, 4: false, 5: false },
-  failedSteps: {},
-  ocrRaw: ''
+  step:1, activeMember:1, theme:'sage', scale:100, minimized:false, autoSync:true,
+  elapsed:0, pos:{x:null,y:null},
+  area:{div:'ময়মনসিংহ',dist:'ময়মনসিংহ',areaType:'উপজেলা',upazila:'গৌরীপুর',subLoc:'গৌরীপুর',
+    pourashava:'GAURIPUR PAURASHAVA',ward:'ওয়ার্ড নং ০২',post:'2270',village:'',
+    bank:'সোনালী ব্যাংক',branch:'গৌরীপুর শাখা',mobile:'',sameAddress:true},
+  step5:{social:'না',mfs:'বিকাশ',abroadMale:'০',abroadFemale:'০',abroadThird:'০'},
+  step7:{ethnicity:'না',residence:'জেলা পৌরসভা',landOwnership:'নিজস্ব',spouseEdu:'স্বামী নেই',
+    separateKitchen:'না',separateRoom:'না',roof:'টিন/কাঠ',wall:'টিন/কাঠের',water:'টিউবওয়েল',
+    fuel:'খড়/পাতা',lpg:'০ কেজি',toilet:'স্যানিটারি/উত্তর ল্যাট্রিন',electricity:'জাতীয় গ্রিড',
+    landSize:'০.০০ একর বা তার কম',foreignRemittance:'না',workType:'অকৃষি খাতে শ্রম',diesel:'০ কেজি',
+    roomCount:'১',assets:['মোবাইল ফোন','খাট','বৈদ্যুতিক পাখা','টিউবওয়েল']},
+  step9:{food:1200,medical:200,education:0,housing:300,clothing:500,income:0,savings:200,debt:100,other:0},
+  members:{1:emptyMember(),2:emptyMember(),3:emptyMember(),4:emptyMember(),5:emptyMember()},
+  applied:{1:false,2:false,3:false,4:false,5:false},
+  failedSteps:{}, ocrRaw:''
 };
 
-function mergeDeep(base, ext) {
+function mergeDeep(base, ext){
   const out = Object.assign({}, base);
   if (!ext || typeof ext !== 'object') return out;
-  for (const k of Object.keys(ext)) {
+  for (const k of Object.keys(ext)){
     if (ext[k] && typeof ext[k] === 'object' && !Array.isArray(ext[k])) out[k] = mergeDeep(base[k] || {}, ext[k]);
     else if (ext[k] !== undefined) out[k] = ext[k];
   }
   return out;
 }
-let state = mergeDeep(DEFAULTS, (() => { try { return JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null'); } catch { return null; } })());
-const save = () => { try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch {} };
-const copyText = t => {
-  try { navigator.clipboard?.writeText(t); return; } catch {}
-  try { const ta = document.createElement('textarea'); ta.value = t; document.body.appendChild(ta); ta.select(); document.execCommand('copy'); ta.remove(); } catch {}
+let state = mergeDeep(DEFAULTS, (()=>{try{return JSON.parse(localStorage.getItem(STORAGE_KEY)||'null');}catch{return null;}})());
+const save = ()=>{try{localStorage.setItem(STORAGE_KEY, JSON.stringify(state));}catch{}};
+const copyText = t=>{
+  try{navigator.clipboard?.writeText(t);return;}catch{}
+  try{const ta=document.createElement('textarea');ta.value=t;document.body.appendChild(ta);ta.select();document.execCommand('copy');ta.remove();}catch{}
 };
 
-const logBuf = [];
-const dlog = (...a) => {
-  const m = a.map(x => typeof x === 'object' ? JSON.stringify(x) : String(x)).join(' ');
-  logBuf.push(new Date().toISOString().slice(11, 19) + ' ' + m);
-  if (logBuf.length > 250) logBuf.shift();
-  try { console.log('[AL-MUHID]', ...a); } catch {}
+const logBuf=[];
+const dlog=(...a)=>{
+  const m=a.map(x=>typeof x==='object'?JSON.stringify(x):String(x)).join(' ');
+  logBuf.push(new Date().toISOString().slice(11,19)+' '+m);
+  if(logBuf.length>300)logBuf.shift();
+  try{console.log('[AL-MUHID]',...a);}catch{}
 };
 
-function normalizeDob(raw = '') {
-  const s = bn2en(raw).trim().replace(/[-.]/g, '/');
-  if (/^\d{4}\/\d{1,2}\/\d{1,2}$/.test(s)) {
-    const [y, m, d] = s.split('/');
-    return `${d.padStart(2, '0')}/${m.padStart(2, '0')}/${y}`;
-  }
+function normalizeDob(raw=''){
+  const s = bn2en(raw).trim().replace(/[-.]/g,'/');
+  if (/^\d{4}\/\d{1,2}\/\d{1,2}$/.test(s)){const [y,m,d]=s.split('/');return `${d.padStart(2,'0')}/${m.padStart(2,'0')}/${y}`;}
   const m = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
-  if (m) return `${m[1].padStart(2, '0')}/${m[2].padStart(2, '0')}/${m[3]}`;
+  if (m) return `${m[1].padStart(2,'0')}/${m[2].padStart(2,'0')}/${m[3]}`;
   return s;
 }
-
-function calcAge(dob) {
-  const m = bn2en(dob || '').match(/(\d{1,2})[\/\-.](\d{1,2})[\/\-.](\d{4})/);
+function calcAge(dob){
+  const m = bn2en(dob||'').match(/(\d{1,2})[\/\-.](\d{1,2})[\/\-.](\d{4})/);
   if (!m) return null;
-  const d = +m[1], mo = +m[2], y = +m[3], now = new Date();
-  let age = now.getFullYear() - y;
-  if (now.getMonth() + 1 < mo || (now.getMonth() + 1 === mo && now.getDate() < d)) age--;
+  const d=+m[1],mo=+m[2],y=+m[3],now=new Date();
+  let age=now.getFullYear()-y;
+  if (now.getMonth()+1<mo || (now.getMonth()+1===mo && now.getDate()<d)) age--;
   return age;
 }
 
-/* আইডি বিশ্লেষণ: ১০/১৩ ডিজিট = NID (1), ১৭ ডিজিট = জন্মনিবন্ধন (2) বা NID */
-function analyzeMemberId(m) {
+function analyzeMemberId(m){
   if (!m) return;
-  let digits = bn2en(m.idNo || '').replace(/\D/g, '');
-  if (digits.length === 10 || digits.length === 13) {
-    m.idType = '1';
-    m.idWarning = '';
-  } else if (digits.length === 17) {
-    if (!m.idType) m.idType = '2';
-    // জন্মনিবন্ধনের প্রথম ৪ ডিজিট জন্ম সাল হলে DOB না থাকলে ইঙ্গিত
-    const yr = +digits.slice(0, 4);
-    if (m.idType === '2' && !m.dob && yr >= 1950 && yr <= new Date().getFullYear()) {
-      m.idWarning = `জন্মসাল অনুমান: ${en2bn(yr)} (DOB দিন)`;
-    } else {
-      m.idWarning = '';
-    }
-  } else if (digits.length > 0) {
-    m.idWarning = 'আইডি দৈর্ঘ্য সন্দেহজনক (১০/১৩/১৭ প্রত্যাশিত)';
-  } else {
-    m.idWarning = '';
-  }
+  let digits = bn2en(m.idNo||'').replace(/\D/g,'');
   m.idNo = digits;
+  if (digits.length===10 || digits.length===13){ m.idType='1'; m.idWarning=''; }
+  else if (digits.length===17){
+    if (!m.idType) m.idType='2';
+    const yr = +digits.slice(0,4);
+    if (m.idType==='2' && !m.dob && yr>=1950 && yr<=new Date().getFullYear()){
+      m.idWarning = `জন্মসাল অনুমান: ${en2bn(yr)} (DOB দিন)`;
+    } else m.idWarning='';
+  } else if (digits.length>0) m.idWarning='আইডি দৈর্ঘ্য সন্দেহজনক (১০/১৩/১৭ প্রত্যাশিত)';
+  else m.idWarning='';
 }
 
-function applyMemberRules(idx) {
+function applyMemberRules(idx){
   const m = state.members[idx];
   if (!m) return;
   analyzeMemberId(m);
   const age = calcAge(m.dob);
-  if (age !== null) {
-    if (age < 5) {
-      m.education = 'নিরক্ষর/কোনো শিক্ষা প্রতিষ্ঠানে যায়নি';
-      m.literacy = 'কোনোটিই পারেন না';
-      m.isStudent = 'না';
-      m.job = 'প্রযোজ্য নয় (শিশুদের ক্ষেত্রে)';
-      m.health = 'সম্পূর্ণ অক্ষম';
-      m.income = '0';
-      m.ruleTag = 'বয়স <৫ (১নং শর্ত)';
-    } else if (age > 30) {
-      m.isStudent = 'না';
-      m.health = 'কর্মক্ষম';
-      if (!m.literacy) m.literacy = 'পড়তে ও লিখতে পারেন';
-      if (!m.education) m.education = 'এসএসসি / দাখিল / ও-লেভেল';
-      if (!m.job) m.job = (m.gender === 'নারী') ? 'গৃহিণী' : 'ব্যবসা';
-      if (!m.income) m.income = '36000';
-      m.ruleTag = 'বয়স >৩০ (২নং শর্ত)';
+  if (age !== null){
+    if (age < 5){
+      m.education='নিরক্ষর/কোনো শিক্ষা প্রতিষ্ঠানে যায়নি';
+      m.literacy='কোনোটিই পারেন না';
+      m.isStudent='না';
+      m.job='প্রযোজ্য নয় (শিশুদের ক্ষেত্রে)';
+      m.health='সম্পূর্ণ অক্ষম';
+      m.income='0';
+      m.ruleTag='বয়স <৫ (১নং শর্ত)';
+    } else if (age > 30){
+      m.isStudent='না';
+      m.health='কর্মক্ষম';
+      if (!m.literacy) m.literacy='পড়তে ও লিখতে পারেন';
+      if (!m.education) m.education='এসএসসি / দাখিল / ও-লেভেল';
+      if (!m.job) m.job = (m.gender==='নারী')?'গৃহিণী':'ব্যবসা';
+      if (!m.income) m.income='36000';
+      m.ruleTag='বয়স >৩০ (২নং শর্ত)';
     } else {
-      if (age >= 3 && age <= 34) { if (!m.isStudent) m.isStudent = 'না'; }
-      else m.isStudent = 'না';
-      if (m.isStudent === 'হ্যাঁ') m.job = 'ছাত্র/ছাত্রী';
-      if (!m.health) m.health = 'কর্মক্ষম';
-      if (!m.literacy) m.literacy = 'পড়তে ও লিখতে পারেন';
-      if (!m.education) m.education = 'নিরক্ষর/কোনো শিক্ষা প্রতিষ্ঠানে যায়নি';
-      if (!m.job) m.job = 'বেকার';
-      if (!m.income) m.income = '0';
-      m.ruleTag = 'সাধারণ';
+      if (age>=3 && age<=34){ if (!m.isStudent) m.isStudent='না'; }
+      else m.isStudent='না';
+      if (m.isStudent==='হ্যাঁ') m.job='ছাত্র/ছাত্রী';
+      if (!m.health) m.health='কর্মক্ষম';
+      if (!m.literacy) m.literacy='পড়তে ও লিখতে পারেন';
+      if (!m.education) m.education='নিরক্ষর/কোনো শিক্ষা প্রতিষ্ঠানে যায়নি';
+      if (!m.job) m.job='বেকার';
+      if (!m.income) m.income='0';
+      m.ruleTag='সাধারণ';
     }
   } else {
-    m.ruleTag = 'DOB অপেক্ষমাণ';
+    m.ruleTag='DOB অপেক্ষমাণ';
   }
 }
 
-function isMemberComplete(idx) {
+function isMemberComplete(idx){
   const m = state.members[idx];
   if (!m) return false;
-  const basic = ['relation', 'nameBn', 'idNo', 'dob', 'gender'];
-  if (basic.some(k => !String(m[k] || '').trim())) return false;
-  const six = ['literacy', 'education', 'isStudent', 'job', 'health', 'income'];
-  if (six.some(k => !String(m[k] || '').trim())) return false;
+  const basic=['relation','nameBn','idNo','dob','gender'];
+  if (basic.some(k=>!String(m[k]||'').trim())) return false;
+  const six=['literacy','education','isStudent','job','health','income'];
+  if (six.some(k=>!String(m[k]||'').trim())) return false;
   return true;
 }
-
-function getCompleteMemberIndices() {
-  const arr = [];
-  for (let i = 1; i <= 5; i++) if (isMemberComplete(i)) arr.push(i);
+function getCompleteMemberIndices(){
+  const arr=[];
+  for (let i=1;i<=5;i++) if (isMemberComplete(i)) arr.push(i);
   return arr;
 }
 
-function applyChildParentFallback() {
+function applyChildParentFallback(){
   const m1 = state.members[1] || {};
-  let spouseKey = 0;
-  for (let i = 2; i <= 5; i++) { if (/স্বামী|স্ত্রী/.test(state.members[i]?.relation || '')) { spouseKey = i; break; } }
+  let spouseKey=0;
+  for (let i=2;i<=5;i++){ if (/স্বামী|স্ত্রী/.test(state.members[i]?.relation||'')){spouseKey=i;break;} }
   const sp = spouseKey ? state.members[spouseKey] : null;
-  const m1Male = /পুরুষ/.test(m1.gender || '');
-  const spMale = sp && /পুরুষ/.test(sp.gender || '');
-  for (let i = 2; i <= 5; i++) {
+  const m1Male = /পুরুষ/.test(m1.gender||'');
+  const spMale = sp && /পুরুষ/.test(sp.gender||'');
+  for (let i=2;i<=5;i++){
     const m = state.members[i];
     if (!m || (!m.nameBn && !m.nameEn)) continue;
-    if (/পুত্র|কন্যা|ছেলে|মেয়ে|সন্তান/.test(m.relation || '')) {
-      if (!m.fatherBn || !m.fatherEn) {
-        if (m1Male && m1.nameBn) { m.fatherBn = m.fatherBn || m1.nameBn; m.fatherEn = m.fatherEn || m1.nameEn; }
-        else if (sp && spMale && sp.nameBn) { m.fatherBn = m.fatherBn || sp.nameBn; m.fatherEn = m.fatherEn || sp.nameEn; }
+    if (/পুত্র|কন্যা|ছেলে|মেয়ে|সন্তান/.test(m.relation||'')){
+      if (!m.fatherBn || !m.fatherEn){
+        if (m1Male && m1.nameBn){ m.fatherBn=m.fatherBn||m1.nameBn; m.fatherEn=m.fatherEn||m1.nameEn; }
+        else if (sp && spMale && sp.nameBn){ m.fatherBn=m.fatherBn||sp.nameBn; m.fatherEn=m.fatherEn||sp.nameEn; }
       }
-      if (!m.motherBn || !m.motherEn) {
-        if (!m1Male && m1.nameBn) { m.motherBn = m.motherBn || m1.nameBn; m.motherEn = m.motherEn || m1.nameEn; }
-        else if (sp && !spMale && sp.nameBn) { m.motherBn = m.motherBn || sp.nameBn; m.motherEn = m.motherEn || sp.nameEn; }
+      if (!m.motherBn || !m.motherEn){
+        if (!m1Male && m1.nameBn){ m.motherBn=m.motherBn||m1.nameBn; m.motherEn=m.motherEn||m1.nameEn; }
+        else if (sp && !spMale && sp.nameBn){ m.motherBn=m.motherBn||sp.nameBn; m.motherEn=m.motherEn||sp.nameEn; }
       }
     }
   }
 }
 
-function makeOcrPrompt() {
+function makeOcrPrompt(){
   return [
     'তুমি বাংলাদেশের NID ও জন্মনিবন্ধন সনদের OCR ডেটা এক্সট্রাক্টর।',
     'প্রতিটি সদস্যের জন্য হুবহু নিচের ফরম্যাটে আউটপুট দাও:',
     '[MEMBER-1]',
     'সম্পর্ক: নিজ/স্বামী/স্ত্রী/পুত্র/কন্যা/পিতা/মাতা/...',
-    'নাম (বাংলা): ...', 'নাম (ইংরেজি): ...',
-    'পিতা (বাংলা): ...', 'পিতা (ইংরেজি): ...',
-    'মাতা (বাংলা): ...', 'মাতা (ইংরেজি): ...',
-    'লিঙ্গ: নারী/পুরুষ', 'বৈবাহিক অবস্থা: বিবাহিত/অবিবাহিত/...',
-    'ধর্ম: ইসলাম/হিন্দু/...', 'জন্ম তারিখ: DD/MM/YYYY',
-    'নম্বরের ধরন: NID / জন্ম নিবন্ধন', 'নম্বর: ...',
+    'নাম (বাংলা): ...','নাম (ইংরেজি): ...',
+    'পিতা (বাংলা): ...','পিতা (ইংরেজি): ...',
+    'মাতা (বাংলা): ...','মাতা (ইংরেজি): ...',
+    'লিঙ্গ: নারী/পুরুষ','বৈবাহিক অবস্থা: বিবাহিত/অবিবাহিত/...',
+    'ধর্ম: ইসলাম/হিন্দু/...','জন্ম তারিখ: DD/MM/YYYY',
+    'নম্বরের ধরন: NID / জন্ম নিবন্ধন','নম্বর: ...',
     '[/MEMBER-1]',
     'নিয়ম: বাংলা-ইংরেজি নাম মেশাবে না, জন্ম তারিখ DD/MM/YYYY, নম্বর স্পেস ছাড়া ১০–১৭ ডিজিট, না থাকলে ফাঁকা রাখবে।'
   ].join('\n');
 }
 
-function parseOcrText(raw) {
-  const txt = String(raw || '').trim();
+function parseOcrText(raw){
+  const txt = String(raw||'').trim();
   if (!txt) return [];
-  if (txt.startsWith('{') || txt.startsWith('[')) {
-    try {
-      const j = JSON.parse(txt), arr = Array.isArray(j) ? j : [j];
-      return arr.map((o, i) => ({
-        memberIndex: Number(o.memberIndex || o.index || i + 1),
-        relation: o.relation || '',
-        nameBn: o.nameBn || o.bn || o.name || '',
-        nameEn: o.nameEn || o.en || '',
-        idType: (o.idType === '2' || /জন্ম/.test(o.idType || '')) ? '2' : '1',
-        idNo: bn2en(o.nid || o.idNo || o.id || '').replace(/\D/g, ''),
-        dob: normalizeDob(o.dob || ''),
-        gender: o.gender || '', marital: o.marital || o.mar || '', religion: o.religion || '',
-        fatherBn: o.fatherBn || o.faBn || '', fatherEn: o.fatherEn || o.faEn || '',
-        motherBn: o.motherBn || o.moBn || '', motherEn: o.motherEn || o.moEn || ''
+  if (txt.startsWith('{') || txt.startsWith('[')){
+    try{
+      const j=JSON.parse(txt), arr=Array.isArray(j)?j:[j];
+      return arr.map((o,i)=>({
+        memberIndex:Number(o.memberIndex||o.index||i+1),
+        relation:o.relation||'',
+        nameBn:o.nameBn||o.bn||o.name||'',
+        nameEn:o.nameEn||o.en||'',
+        idType:(o.idType==='2'||/জন্ম/.test(o.idType||''))?'2':'1',
+        idNo:bn2en(o.nid||o.idNo||o.id||'').replace(/\D/g,''),
+        dob:normalizeDob(o.dob||''),
+        gender:o.gender||'', marital:o.marital||o.mar||'', religion:o.religion||'',
+        fatherBn:o.fatherBn||o.faBn||'', fatherEn:o.fatherEn||o.faEn||'',
+        motherBn:o.motherBn||o.moBn||'', motherEn:o.motherEn||o.moEn||''
       }));
-    } catch {}
+    }catch{}
   }
   const blocks = [...txt.matchAll(/\[MEMBER[-_ ]?(\d+)\]([\s\S]*?)\[\/MEMBER[-_ ]?\1\]/gi)];
-  if (blocks.length) {
-    return blocks.map(m => {
-      const b = m[2], idx = +m[1], pick = re => { const mm = b.match(re); return mm ? mm[1].trim() : ''; };
+  if (blocks.length){
+    return blocks.map(m=>{
+      const b=m[2], idx=+m[1], pick=re=>{const mm=b.match(re);return mm?mm[1].trim():'';};
       const idTypeRaw = pick(/(?:নম্বরের\s*ধরন|ধরন)\s*[:：|]\s*(.+)/i);
       return {
-        memberIndex: idx,
-        relation: pick(/(?:সম্পর্ক)\s*[:：|]\s*(.+)/i),
-        nameBn: pick(/(?:নাম\s*\(বাংলা\)|নাম)\s*[:：|]\s*(.+)/i),
-        nameEn: pick(/(?:নাম\s*\(ইংরেজি\))\s*[:：|]\s*(.+)/i),
-        idType: /জন্ম/.test(idTypeRaw) ? '2' : '1',
-        idNo: bn2en(pick(/(?:নম্বর|এনআইডি|জন্মনিবন্ধন)\s*[:：|]\s*(\d{10,17})/i)).replace(/\D/g, ''),
-        dob: normalizeDob(pick(/(?:জন্ম\s*তারিখ)\s*[:：|]\s*(.+)/i)),
-        gender: pick(/(?:লিঙ্গ)\s*[:：|]\s*(.+)/i),
-        marital: pick(/(?:বৈবাহিক)\s*[:：|]\s*(.+)/i),
-        religion: pick(/(?:ধর্ম)\s*[:：|]\s*(.+)/i),
-        fatherBn: pick(/(?:পিতা\s*\(বাংলা\)|পিতা|পিতার\s*নাম)\s*[:：|]\s*(.+)/i),
-        fatherEn: pick(/(?:পিতা\s*\(ইংরেজি\))\s*[:：|]\s*(.+)/i),
-        motherBn: pick(/(?:মাতা\s*\(বাংলা\)|মাতা|মাতার\s*নাম)\s*[:：|]\s*(.+)/i),
-        motherEn: pick(/(?:মাতা\s*\(ইংরেজি\))\s*[:：|]\s*(.+)/i)
+        memberIndex:idx,
+        relation:pick(/(?:সম্পর্ক)\s*[:：|]\s*(.+)/i),
+        nameBn:pick(/(?:নাম\s*\(বাংলা\)|নাম)\s*[:：|]\s*(.+)/i),
+        nameEn:pick(/(?:নাম\s*\(ইংরেজি\))\s*[:：|]\s*(.+)/i),
+        idType:/জন্ম/.test(idTypeRaw)?'2':'1',
+        idNo:bn2en(pick(/(?:নম্বর|এনআইডি|জন্মনিবন্ধন)\s*[:：|]\s*(\d{10,17})/i)).replace(/\D/g,''),
+        dob:normalizeDob(pick(/(?:জন্ম\s*তারিখ)\s*[:：|]\s*(.+)/i)),
+        gender:pick(/(?:লিঙ্গ)\s*[:：|]\s*(.+)/i),
+        marital:pick(/(?:বৈবাহিক)\s*[:：|]\s*(.+)/i),
+        religion:pick(/(?:ধর্ম)\s*[:：|]\s*(.+)/i),
+        fatherBn:pick(/(?:পিতা\s*\(বাংলা\)|পিতা|পিতার\s*নাম)\s*[:：|]\s*(.+)/i),
+        fatherEn:pick(/(?:পিতা\s*\(ইংরেজি\))\s*[:：|]\s*(.+)/i),
+        motherBn:pick(/(?:মাতা\s*\(বাংলা\)|মাতা|মাতার\s*নাম)\s*[:：|]\s*(.+)/i),
+        motherEn:pick(/(?:মাতা\s*\(ইংরেজি\))\s*[:：|]\s*(.+)/i)
       };
     });
   }
@@ -310,132 +273,139 @@ function parseOcrText(raw) {
 }
 
 /* ================= PORTAL ENGINE ================= */
-function detectPageStep() {
+function detectPageStep(){
   const active = document.querySelector('.family-card-form-step--active');
-  if (active) {
+  if (active){
     const all = [...document.querySelectorAll('.family-card-form-step')];
-    const idx = all.indexOf(active) + 1;
-    if (idx >= 1 && idx <= 11) return idx;
+    const idx = all.indexOf(active)+1;
+    if (idx>=1 && idx<=11) return idx;
   }
-  const cards = [...document.querySelectorAll('.family-card-form-card')].filter(e => e.getClientRects().length > 0);
-  if (cards.length) {
-    const tab = cards[cards.length - 1].getAttribute('data-family-card-tab');
-    const tabMap = { '0': 1, '1': 2, '9': 3, '2': 4, '3': 5, '4': 6, '5': 7, '6': 8, '10': 9, '7': 10, '11': 11 };
+  const cards = [...document.querySelectorAll('.family-card-form-card')].filter(e=>e.getClientRects().length>0);
+  if (cards.length){
+    const tab = cards[cards.length-1].getAttribute('data-family-card-tab');
+    const tabMap = {'0':1,'1':2,'9':3,'2':4,'3':5,'4':6,'5':7,'6':8,'10':9,'7':10,'11':11};
     if (tabMap[tab]) return tabMap[tab];
   }
   return state.step || 1;
 }
 
-function goToPortalStep(n) {
+function goToPortalStep(n){
   const all = [...document.querySelectorAll('.family-card-form-step')];
-  if (all[n - 1]) { all[n - 1].click(); return true; }
+  if (all[n-1]){ all[n-1].click(); return true; }
   return false;
 }
 
-function getActiveFormRoot() {
-  // দৃশ্যমান expansion panel আগে
-  const panels = [...document.querySelectorAll('.v-expansion-panel[data-family-card-tab]')]
-    .filter(p => p.getClientRects().length > 0 && getComputedStyle(p).display !== 'none');
-  if (panels.length) return panels[panels.length - 1];
-  const cards = [...document.querySelectorAll('.family-card-form-card')]
-    .filter(e => e.getClientRects().length > 0);
-  if (cards.length) return cards[cards.length - 1];
+function getActiveFormRoot(){
+  const stepNum = state.step || detectPageStep();
+  const s = STEPS[stepNum-1] || STEPS[0];
+  const cards = [...document.querySelectorAll('.family-card-form-card')].filter(e=>e.getClientRects().length>0);
+  const card = cards[cards.length-1] || document.querySelector('.family-card-form-card');
+  if (card){
+    const panel = card.querySelector(`.v-expansion-panel[data-family-card-tab="${s.tab}"]`);
+    if (panel) return panel;
+    const visiblePanels = [...card.querySelectorAll('.v-expansion-panel')].filter(p=>p.getClientRects().length>0);
+    if (visiblePanels.length) return visiblePanels[visiblePanels.length-1];
+    return card;
+  }
+  const panels = [...document.querySelectorAll('.v-expansion-panel[data-family-card-tab]')].filter(p=>p.getClientRects().length>0);
+  if (panels.length) return panels[panels.length-1];
   return document.querySelector('form') || document.body;
 }
 
-function setNativeValue(el, value) {
-  if (!el || value === undefined || value === null || String(value) === '') return false;
+function setNativeValue(el, value){
+  if (!el || value===undefined || value===null || String(value)==='') return false;
   const val = String(value).trim();
-  try {
+  try{
     const wasDis = el.disabled, wasRo = el.readOnly;
     if (wasDis) el.disabled = false;
     if (wasRo) el.readOnly = false;
-    const proto = el.tagName === 'TEXTAREA' ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype;
-    const desc = Object.getOwnPropertyDescriptor(proto, 'value');
+    const proto = el.tagName==='TEXTAREA' ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype;
+    const desc = Object.getOwnPropertyDescriptor(proto,'value');
     desc?.set?.call(el, val);
-    el.dispatchEvent(new Event('input', { bubbles: true, composed: true }));
-    el.dispatchEvent(new Event('change', { bubbles: true, composed: true }));
-    el.dispatchEvent(new Event('blur', { bubbles: true, composed: true }));
+    el.dispatchEvent(new Event('input',{bubbles:true,composed:true}));
+    el.dispatchEvent(new Event('change',{bubbles:true,composed:true}));
+    el.dispatchEvent(new Event('blur',{bubbles:true,composed:true}));
     const tf = el.closest('.v-input');
-    if (tf && tf.__vue__) {
-      try {
-        tf.__vue__.internalValue = val;
-        tf.__vue__.lazyValue = val;
-        tf.__vue__.$emit('input', val);
-        tf.__vue__.$emit('change', val);
-      } catch {}
+    if (tf && tf.__vue__){
+      try{ tf.__vue__.internalValue = val; tf.__vue__.lazyValue = val; tf.__vue__.$emit('input', val); tf.__vue__.$emit('change', val); }catch{}
     }
     if (wasDis) el.disabled = true;
     if (wasRo) el.readOnly = true;
     return true;
-  } catch { return false; }
+  }catch{return false;}
 }
 
-function getLabelOfWrap(wrap) {
+function getLabelOfWrap(wrap){
   if (!wrap) return '';
-  const direct = wrap.querySelector(':scope > label');
-  if (direct && direct.textContent.trim()) return spaceNorm(direct.textContent);
-  const col = wrap.closest('.col,.v-col,[class*="col-"],.fm-member-card,.v-card');
-  if (col) {
-    const lbl = col.querySelector(':scope > label, :scope > span > label');
-    if (lbl && lbl.textContent.trim()) return spaceNorm(lbl.textContent);
-    const prev = wrap.previousElementSibling;
-    if (prev) {
-      if (prev.tagName === 'LABEL') return spaceNorm(prev.textContent);
-      const pl = prev.querySelector?.('label');
-      if (pl) return spaceNorm(pl.textContent);
+  let lbl = wrap.querySelector(':scope > label, :scope > .v-label');
+  if (lbl && spaceNorm(lbl.textContent)) return spaceNorm(lbl.textContent);
+  let sib = wrap.previousElementSibling;
+  for (let i=0;i<3 && sib;i++, sib=sib.previousElementSibling){
+    if (sib.tagName==='LABEL' && spaceNorm(sib.textContent)) return spaceNorm(sib.textContent);
+    const l = sib.querySelector?.('label, .v-label');
+    if (l && spaceNorm(l.textContent)) return spaceNorm(l.textContent);
+  }
+  let p = wrap.parentElement;
+  for (let d=0; d<3 && p; d++, p=p.parentElement){
+    const l = p.querySelector?.(':scope > label, :scope > span > label, :scope > .v-label');
+    if (l && spaceNorm(l.textContent)) return spaceNorm(l.textContent);
+    const ps = p.previousElementSibling;
+    if (ps){
+      if (ps.tagName==='LABEL' && spaceNorm(ps.textContent)) return spaceNorm(ps.textContent);
+      const pl = ps.querySelector?.('label, .v-label');
+      if (pl && spaceNorm(pl.textContent)) return spaceNorm(pl.textContent);
     }
   }
-  const parPrev = wrap.parentElement?.previousElementSibling;
-  if (parPrev) {
-    if (parPrev.tagName === 'LABEL') return spaceNorm(parPrev.textContent);
-    const pl = parPrev.querySelector?.('label');
-    if (pl) return spaceNorm(pl.textContent);
+  const col = wrap.closest('.col,.v-col,[class*="col-"],.fm-member-card,.v-card');
+  if (col){
+    const l = col.querySelector(':scope > label, :scope > span > label, :scope > .v-label');
+    if (l && spaceNorm(l.textContent)) return spaceNorm(l.textContent);
   }
   return '';
 }
 
-function findFieldInContainer(container, labelRegexList) {
+function findFieldInContainer(container, labelRegexList){
   if (!container) return null;
-  const regs = labelRegexList.map(r => r instanceof RegExp ? r : new RegExp(r, 'i'));
+  const regs = labelRegexList.map(r=>r instanceof RegExp?r:new RegExp(r,'i'));
   const wraps = [...container.querySelectorAll('.v-input, .keyboard-datepicker')];
-  for (const wrap of wraps) {
+  for (const wrap of wraps){
     const label = getLabelOfWrap(wrap);
     if (!label) continue;
     const n = norm(label);
-    if (regs.some(r => r.test(n) || r.test(label))) {
+    if (regs.some(r=>r.test(n)||r.test(label))){
       const input = wrap.querySelector('input:not([type="hidden"]):not([type="radio"]):not([type="checkbox"]), textarea');
-      return { wrap, input, label, isSelect: wrap.classList.contains('v-select') || wrap.classList.contains('v-autocomplete') };
+      if (!input) continue;
+      return { wrap, input, label, isSelect: wrap.classList.contains('v-select')||wrap.classList.contains('v-autocomplete') };
     }
   }
   return null;
 }
 
-async function selectVuetifyOptionByWrap(wrapOrInput, optionText) {
+async function selectVuetifyOptionByWrap(wrapOrInput, optionText){
   if (!wrapOrInput || !optionText) return false;
   const wrap = wrapOrInput.closest?.('.v-input') || wrapOrInput.wrap || wrapOrInput;
   const tn = norm(optionText);
   const vm = wrap.__vue__;
-  if (vm) {
+  if (vm){
     const wasDis = vm.disabled;
-    if (wasDis) try { vm.disabled = false; } catch {}
+    if (wasDis) try{ vm.disabled = false; }catch{}
     const items = vm.items || (vm.$props && vm.$props.items) || vm.listData || vm.filteredItems || [];
-    if (Array.isArray(items) && items.length) {
-      const itText = it => typeof it === 'object' ? (it.text || it.title || it.name || it.bn_name || it.en_name || it.value || '') : String(it);
-      const itVal = it => typeof it === 'object' ? (it.id !== undefined ? it.id : (it.value !== undefined ? it.value : it)) : it;
-      let match = items.find(it => norm(itText(it)) === tn);
-      if (!match) match = items.find(it => { const t = norm(itText(it)); return t && (t.includes(tn) || tn.includes(t)); });
-      if (match) {
+    if (Array.isArray(items) && items.length){
+      const itText = it => typeof it==='object' ? (it.text||it.title||it.name||it.bn_name||it.en_name||it.value||'') : String(it);
+      const itVal = it => typeof it==='object' ? (it.id!==undefined?it.id:(it.value!==undefined?it.value:it)) : it;
+      let match = items.find(it=>norm(itText(it))===tn);
+      if (!match) match = items.find(it=>{const t=norm(itText(it));return t&&(t.includes(tn)||tn.includes(t));});
+      if (match){
         const val = itVal(match);
-        try {
-          if (typeof vm.setValue === 'function') vm.setValue(val);
-          vm.internalValue = val; vm.$emit('input', val); vm.$emit('change', val);
+        try{
+          if (typeof vm.setValue==='function') vm.setValue(val);
+          vm.internalValue = val; vm.$emit('input',val); vm.$emit('change',val);
           if (wasDis) vm.disabled = true;
           return true;
-        } catch {}
+        }catch{}
       }
     }
-    if (wasDis) try { vm.disabled = true; } catch {}
+    if (wasDis) try{ vm.disabled = true; }catch{}
   }
   const activator = wrap.querySelector("[role='button'],[role='combobox'],.v-input__slot") || wrap.querySelector('input') || wrap;
   activator.click();
@@ -445,16 +415,16 @@ async function selectVuetifyOptionByWrap(wrapOrInput, optionText) {
   const items = [
     ...(menu ? menu.querySelectorAll('.v-list-item') : []),
     ...document.querySelectorAll('.v-menu__content.menuable__content__active .v-list-item, .v-menu__content .v-list-item')
-  ].filter(i => i.getClientRects().length > 0);
-  let target = items.find(item => norm(item.textContent) === tn);
-  if (!target) target = items.find(item => norm(item.textContent).includes(tn) || tn.includes(norm(item.textContent)));
-  if (target) { target.click(); await sleep(160); return true; }
-  try { document.body.click(); } catch {}
+  ].filter(i=>i.getClientRects().length>0);
+  let target = items.find(item=>norm(item.textContent)===tn);
+  if (!target) target = items.find(item=>norm(item.textContent).includes(tn)||tn.includes(norm(item.textContent)));
+  if (target){ target.click(); await sleep(160); return true; }
+  try{ document.body.click(); }catch{}
   return false;
 }
 
-async function setFieldByLabel(container, labelRegexList, value) {
-  if (value === undefined || value === null || value === '') return false;
+async function setFieldByLabel(container, labelRegexList, value){
+  if (value===undefined || value===null || value==='') return false;
   const f = findFieldInContainer(container, labelRegexList);
   if (!f) return false;
   if (f.isSelect) return await selectVuetifyOptionByWrap(f.wrap, String(value));
@@ -462,189 +432,216 @@ async function setFieldByLabel(container, labelRegexList, value) {
   return false;
 }
 
-function findRadioGroupByKeyword(container, keywordRegex) {
+function findRadioGroupByKeyword(container, keywordRegex){
   if (!container) return null;
   const groups = [...container.querySelectorAll('.v-input--radio-group')];
-  for (const g of groups) {
+  for (const g of groups){
     const col = g.closest('.col,[class*="col-"],div');
-    const txt = norm((col?.innerText || '') + ' ' + (g.innerText || ''));
+    const txt = norm((col?.innerText||'')+' '+(g.innerText||''));
     if (keywordRegex.test(txt)) return g;
   }
   return null;
 }
-
-function setRadioInGroup(group, optionLabelRegex) {
+function setRadioInGroup(group, optionLabelRegex){
   if (!group) return false;
   const radios = [...group.querySelectorAll('input[type="radio"]')];
-  const target = radios.find(r => optionLabelRegex.test(norm(r.closest('label')?.innerText || r.parentElement?.innerText || '')));
-  if (target) {
-    if (!target.checked) {
-      target.click();
-      try { target.dispatchEvent(new Event('change', { bubbles: true })); } catch {}
-    }
+  const target = radios.find(r=>optionLabelRegex.test(norm(r.closest('label')?.innerText||r.parentElement?.innerText||'')));
+  if (target){
+    if (!target.checked){ target.click(); try{target.dispatchEvent(new Event('change',{bubbles:true}));}catch{} }
     return true;
   }
   return false;
 }
-
-function setRadioGroupByKeyword(container, keywordRegex, optionLabelRegex) {
+function setRadioGroupByKeyword(container, keywordRegex, optionLabelRegex){
   const g = findRadioGroupByKeyword(container, keywordRegex);
   if (!g) return false;
   return setRadioInGroup(g, optionLabelRegex);
 }
-
-function clickCheckboxByLabel(container, regex) {
+function clickCheckboxByLabel(container, regex){
   if (!container) return false;
   const cbs = [...container.querySelectorAll('input[type="checkbox"]')];
-  for (const cb of cbs) {
+  for (const cb of cbs){
     const lbl = norm(cb.closest('.v-input')?.innerText || cb.parentElement?.innerText || '');
-    if (regex.test(lbl)) {
-      if (!cb.checked) cb.click();
-      return true;
-    }
+    if (regex.test(lbl)){ if (!cb.checked) cb.click(); return true; }
   }
   return false;
 }
 
 /* ===== STEP FILLERS ===== */
-async function fillStep1() {
-  const root = getActiveFormRoot(); let n = 0; const m1 = state.members[1] || {};
-  if (await setFieldByLabel(root, [/ভাতাকার্যক্রম/], 'ফ্যামিলি কার্ড')) n++;
-  await sleep(180);
-  if (setRadioGroupByKeyword(root, /যাচাইকরণেরধরন|পরিচিতিনম্বর/, m1.idType === '2' ? /জন্ম/ : /জাতীয়|এনআইডি/)) n++;
-  await sleep(180);
-  if (await setFieldByLabel(root, [/সম্পূর্ণনামবাংলা|সম্পুর্ণনামবাংলা/], m1.nameBn)) n++;
-  if (await setFieldByLabel(root, [/সম্পূর্ণনামইংরেজি|সম্পুর্ণনামইংরেজি/], m1.nameEn)) n++;
-  if (await setFieldByLabel(root, [/জাতীয়পরিচিতিনম্বর|এনআইডি/], m1.idNo)) n++;
-  await sleep(450);
-  if (await setFieldByLabel(root, [/জন্মতারিখ/], m1.dob)) n++;
-  if (await setFieldByLabel(root, [/^লিঙ্গ/], m1.gender)) n++;
+async function trySetField(root, regs, val, key, tried){
+  if (val===undefined || val===null || val===''){ if(tried) tried.push(`${key}:EMPTY`); return false; }
+  let ok = await setFieldByLabel(root, regs, val);
+  if (!ok) ok = await setFieldByLabel(document.body, regs, val);
+  if (tried) tried.push(`${key}:${ok?'OK':'MISS'}`);
+  return ok;
+}
+
+async function fillStep1(){
+  const root = getActiveFormRoot();
+  const m1 = state.members[1] || {};
+  let n = 0; const tried = [];
+  if (await trySetField(root, [/ভাতাকার্যক্রম/], 'ফ্যামিলি কার্ড', 'ভাতা', tried)) n++;
+  await sleep(150);
+  const radOK = setRadioGroupByKeyword(root,/যাচাইকরণেরধরন|পরিচিতিনম্বর/, m1.idType==='2'?/জন্ম/:/জাতীয়|এনআইডি/) ||
+                setRadioGroupByKeyword(document.body,/যাচাইকরণেরধরন|পরিচিতিনম্বর/, m1.idType==='2'?/জন্ম/:/জাতীয়|এনআইডি/);
+  if (radOK) n++;
+  await sleep(150);
+  if (await trySetField(root, [/সম্পূর্ণনামবাংলা|সম্পুর্ণনামবাংলা/], m1.nameBn, 'নামবাং', tried)) n++;
+  if (await trySetField(root, [/সম্পূর্ণনামইংরেজি|সম্পুর্ণনামইংরেজি/], m1.nameEn, 'নামইং', tried)) n++;
+  if (await trySetField(root, [/জাতীয়পরিচিতিনম্বর|এনআইডি/], m1.idNo, 'NID', tried)) n++;
+  await sleep(400);
+  if (await trySetField(root, [/জন্মতারিখ/], m1.dob, 'DOB', tried)) n++;
+  if (await trySetField(root, [/^লিঙ্গ/], m1.gender, 'লিঙ্গ', tried)) n++;
+  dlog('step1:', tried.join(' | '));
+  if (n===0) state.failedSteps[1] = 'ফিল্ড মেলেনি ['+tried.join(',')+']';
   return n;
 }
 
-async function fillStep2() {
-  const root = getActiveFormRoot(); let n = 0; const m1 = state.members[1] || {};
-  if (await setFieldByLabel(root, [/পিতারনামবাংলা/], m1.fatherBn)) n++;
-  if (await setFieldByLabel(root, [/পিতারনামইংরেজি/], m1.fatherEn)) n++;
-  if (await setFieldByLabel(root, [/মাতারনামবাংলা/], m1.motherBn)) n++;
-  if (await setFieldByLabel(root, [/মাতারনামইংরেজি/], m1.motherEn)) n++;
-  if (state.area.mobile && await setFieldByLabel(root, [/মোবাইল/], state.area.mobile)) n++;
-  if (await setFieldByLabel(root, [/বৈবাহিকঅবস্থা/], m1.marital || 'বিবাহিত')) n++;
-  if (await setFieldByLabel(root, [/^ধর্ম/], m1.religion || 'ইসলাম')) n++;
+async function fillStep2(){
+  const root = getActiveFormRoot();
+  const m1 = state.members[1] || {};
+  let n = 0; const tried = [];
+  if (await trySetField(root, [/পিতারনামবাংলা/], m1.fatherBn, 'পিতাবাং', tried)) n++;
+  if (await trySetField(root, [/পিতারনামইংরেজি/], m1.fatherEn, 'পিতাইং', tried)) n++;
+  if (await trySetField(root, [/মাতারনামবাংলা/], m1.motherBn, 'মাতাবাং', tried)) n++;
+  if (await trySetField(root, [/মাতারনামইংরেজি/], m1.motherEn, 'মাতাইং', tried)) n++;
+  if (state.area.mobile && await trySetField(root, [/মোবাইল/], state.area.mobile, 'মোবাইল', tried)) n++;
+  if (await trySetField(root, [/বৈবাহিকঅবস্থা/], m1.marital||'বিবাহিত', 'বৈবাহিক', tried)) n++;
+  if (await trySetField(root, [/^ধর্ম/], m1.religion||'ইসলাম', 'ধর্ম', tried)) n++;
+  dlog('step2:', tried.join(' | '));
+  if (n===0) state.failedSteps[2] = 'ফিল্ড মেলেনি ['+tried.join(',')+']';
   return n;
 }
 
-async function fillStep4() {
-  const root = getActiveFormRoot(); const a = state.area; let n = 0;
+async function fillStep4(){
+  const root = getActiveFormRoot(); const a = state.area; let n = 0; const tried = [];
   const list = [
-    [/বিভাগ/, a.div], [/^জেলা/, a.dist], [/এলাকারধরন/, a.areaType],
-    [/^উপজেলা/, a.upazila], [/সাবলোকেশন/, a.subLoc], [/^পৌরসভা/, a.pourashava],
-    [/ওয়ার্ড|ওয়ার্ড/, a.ward]
+    [/বিভাগ/, a.div, 'বিভাগ'], [/^জেলা/, a.dist, 'জেলা'], [/এলাকারধরন/, a.areaType, 'এলাকা'],
+    [/^উপজেলা/, a.upazila, 'উপজেলা'], [/সাবলোকেশন/, a.subLoc, 'সাব'], [/^পৌরসভা/, a.pourashava, 'পৌরসভা'],
+    [/ওয়ার্ড|ওয়ার্ড/, a.ward, 'ওয়ার্ড']
   ];
-  for (const [re, val] of list) { if (await setFieldByLabel(root, [re], val)) n++; await sleep(160); }
-  if (await setFieldByLabel(root, [/পোস্টকোড/], a.post)) n++;
-  if (await setFieldByLabel(root, [/গ্রাম|বাড়ি|রোড|ব্লক|সেকশন/], a.village)) n++;
+  for (const [re, val, key] of list){
+    if (await trySetField(root, [re], val, key, tried)) n++;
+    await sleep(160);
+  }
+  if (await trySetField(root, [/পোস্টকোড/], a.post, 'পোস্ট', tried)) n++;
+  if (await trySetField(root, [/গ্রাম|বাড়ি|রোড|ব্লক|সেকশন/], a.village, 'গ্রাম', tried)) n++;
   if (a.sameAddress && clickCheckboxByLabel(root, /তথ্যসংগ্রহেরঠিকানাএকই/)) n++;
+  dlog('step4:', tried.join(' | '));
+  if (n===0) state.failedSteps[4] = 'ফিল্ড মেলেনি ['+tried.join(',')+']';
   return n;
 }
 
-async function fillStep5() {
-  const root = getActiveFormRoot(); let n = 0;
+async function fillStep5(){
+  const root = getActiveFormRoot(); let n = 0; const tried = [];
   const comp = getCompleteMemberIndices();
-  const countM = comp.filter(i => /পুরুষ/.test(state.members[i]?.gender || '')).length;
-  const countF = comp.filter(i => /নারী/.test(state.members[i]?.gender || '')).length;
+  const countM = comp.filter(i=>/পুরুষ/.test(state.members[i]?.gender||'')).length;
+  const countF = comp.filter(i=>/নারী/.test(state.members[i]?.gender||'')).length;
   const pairs = [
-    [/পুরুষসদস্যসংখ্যা/, en2bn(countM)],
-    [/নারীসদস্যসংখ্যা/, en2bn(countF)],
-    [/হিজড়াসদস্যসংখ্যা|হিজড়াসদস্যসংখ্যা/, '০'],
-    [/সমাজসেবা/, state.step5.social],
-    [/মোবাইলব্যাংকিং/, state.step5.mfs],
-    [/বিদেশে.*পুরুষ/, state.step5.abroadMale],
-    [/বিদেশে.*মহিলা|বিদেশে.*নারী/, state.step5.abroadFemale],
-    [/বিদেশে.*হিজড়া|বিদেশে.*হিজড়া/, state.step5.abroadThird]
+    [/পুরুষসদস্যসংখ্যা/, en2bn(countM), 'পুরুষ'],
+    [/নারীসদস্যসংখ্যা/, en2bn(countF), 'নারী'],
+    [/হিজড়াসদস্যসংখ্যা|হিজড়াসদস্যসংখ্যা/, '০', 'হিজড়া'],
+    [/সমাজসেবা/, state.step5.social, 'সমাজসেবা'],
+    [/মোবাইলব্যাংকিং/, state.step5.mfs, 'MFS'],
+    [/বিদেশে.*পুরুষ/, state.step5.abroadMale, 'বিদেশপুরুষ'],
+    [/বিদেশে.*মহিলা|বিদেশে.*নারী/, state.step5.abroadFemale, 'বিদেশমহিলা'],
+    [/বিদেশে.*হিজড়া|বিদেশে.*হিজড়া/, state.step5.abroadThird, 'বিদেশহিজড়া']
   ];
-  for (const [re, val] of pairs) { if (await setFieldByLabel(root, [re], val)) n++; await sleep(140); }
+  for (const [re, val, key] of pairs){
+    if (await trySetField(root, [re], val, key, tried)) n++;
+    await sleep(140);
+  }
+  dlog('step5:', tried.join(' | '));
+  if (n===0) state.failedSteps[5] = 'ফিল্ড মেলেনি ['+tried.join(',')+']';
   return n;
 }
 
-async function fillStep6() {
-  const root = getActiveFormRoot(); let n = 0;
-  if (setRadioGroupByKeyword(root, /অ্যাকাউন্টধরন/, /ব্যাংক/)) n++;
+async function fillStep6(){
+  const root = getActiveFormRoot(); let n = 0; const tried = [];
+  const radOK = setRadioGroupByKeyword(root,/অ্যাকাউন্টধরন/,/ব্যাংক/) || setRadioGroupByKeyword(document.body,/অ্যাকাউন্টধরন/,/ব্যাংক/);
+  if (radOK) n++;
   await sleep(220);
-  if (await setFieldByLabel(root, [/অ্যাকাউন্টেরমালিকানা/], 'নিজ')) n++;
-  if (await setFieldByLabel(root, [/ব্যাংকেরনাম/], state.area.bank)) n++;
-  if (await setFieldByLabel(root, [/ব্যাংকশাখারনাম/], state.area.branch)) n++;
+  if (await trySetField(root, [/অ্যাকাউন্টেরমালিকানা/], 'নিজ', 'মালিকানা', tried)) n++;
+  if (await trySetField(root, [/ব্যাংকেরনাম/], state.area.bank, 'ব্যাংক', tried)) n++;
+  if (await trySetField(root, [/ব্যাংকশাখারনাম/], state.area.branch, 'শাখা', tried)) n++;
+  dlog('step6:', tried.join(' | '));
+  if (n===0) state.failedSteps[6] = 'ফিল্ড মেলেনি ['+tried.join(',')+']';
   return n;
 }
 
-async function fillStep7() {
-  const root = getActiveFormRoot(); const s7 = state.step7; let n = 0;
+async function fillStep7(){
+  const root = getActiveFormRoot(); const s7 = state.step7; let n = 0; const tried = [];
   const comp = getCompleteMemberIndices();
   const totalM = comp.length;
-  const childM = comp.filter(i => { const a = calcAge(state.members[i].dob); return a !== null && a < 18; }).length;
+  const childM = comp.filter(i=>{const a=calcAge(state.members[i].dob);return a!==null&&a<18;}).length;
   const m1 = state.members[1] || {};
   const pairs = [
-    [/ক্ষুদ্রনৃগোষ্ঠী/, s7.ethnicity],
-    [/কোথায়অবস্থিত|কোথায়অবস্থিত/, s7.residence],
-    [/মালিকানাধরণ/, s7.landOwnership],
-    [/খানারসদস্যসংখ্যা/, en2bn(totalM)],
-    [/খানারশিশুসংখ্যা/, en2bn(childM)],
-    [/খানারপ্রধানেরবয়স/, calcAge(m1.dob) !== null ? en2bn(calcAge(m1.dob)) + ' বছর' : '৪১-৫৯ বছর'],
-    [/খানাপ্রধানেরশিক্ষা/, m1.education || 'নিরক্ষর'],
-    [/স্বামীরশিক্ষা/, s7.spouseEdu],
-    [/পৃথকরান্নাঘর/, s7.separateKitchen],
-    [/পৃথকখাবারঘর|পৃথককক্ষ/, s7.separateRoom],
-    [/প্রধানঘরেরছাদ/, s7.roof],
-    [/প্রধানঘরেরদেয়াল/, s7.wall],
-    [/খাবারপানিরউৎস/, s7.water],
-    [/রান্নারজ্বালানি/, s7.fuel],
-    [/এলপিজি/, s7.lpg],
-    [/পায়খানা|টয়লেট/, s7.toilet],
-    [/বিদ্যুৎলাইনেরউৎস/, s7.electricity],
-    [/মোটজমিরপরিমাণ/, s7.landSize],
-    [/বিদেশে.*অর্থ/, s7.foreignRemittance],
-    [/কৃষিঅথবাঅকৃষিশ্রমিক/, s7.workType],
-    [/ডিজেল/, s7.diesel],
-    [/মোটরুম|মোটকক্ষ/, s7.roomCount]
+    [/ক্ষুদ্রনৃগোষ্ঠী/, s7.ethnicity, 'নৃগোষ্ঠী'],
+    [/কোথায়অবস্থিত|কোথায়অবস্থিত/, s7.residence, 'অবস্থান'],
+    [/মালিকানাধরণ/, s7.landOwnership, 'মালিকানা'],
+    [/খানারসদস্যসংখ্যা/, en2bn(totalM), 'সদস্যসংখ্যা'],
+    [/খানারশিশুসংখ্যা/, en2bn(childM), 'শিশুসংখ্যা'],
+    [/খানারপ্রধানেরবয়স/, calcAge(m1.dob)!==null ? en2bn(calcAge(m1.dob))+' বছর' : '৪১-৫৯ বছর', 'প্রধানেরবয়স'],
+    [/খানাপ্রধানেরশিক্ষা/, m1.education||'নিরক্ষর', 'প্রধানশিক্ষা'],
+    [/স্বামীরশিক্ষা/, s7.spouseEdu, 'স্বামীশিক্ষা'],
+    [/পৃথকরান্নাঘর/, s7.separateKitchen, 'রান্নাঘর'],
+    [/পৃথকখাবারঘর|পৃথককক্ষ/, s7.separateRoom, 'খাবারঘর'],
+    [/প্রধানঘরেরছাদ/, s7.roof, 'ছাদ'],
+    [/প্রধানঘরেরদেয়াল/, s7.wall, 'দেয়াল'],
+    [/খাবারপানিরউৎস/, s7.water, 'পানি'],
+    [/রান্নারজ্বালানি/, s7.fuel, 'জ্বালানি'],
+    [/এলপিজি/, s7.lpg, 'LPG'],
+    [/পায়খানা|টয়লেট/, s7.toilet, 'টয়লেট'],
+    [/বিদ্যুৎলাইনেরউৎস/, s7.electricity, 'বিদ্যুৎ'],
+    [/মোটজমিরপরিমাণ/, s7.landSize, 'জমি'],
+    [/বিদেশে.*অর্থ/, s7.foreignRemittance, 'বিদেশঅর্থ'],
+    [/কৃষিঅথবাঅকৃষিশ্রমিক/, s7.workType, 'শ্রম'],
+    [/ডিজেল/, s7.diesel, 'ডিজেল'],
+    [/মোটরুম|মোটকক্ষ/, s7.roomCount, 'রুম']
   ];
-  for (const [re, val] of pairs) { if (await setFieldByLabel(root, [re], val)) n++; await sleep(110); }
+  for (const [re, val, key] of pairs){
+    if (await trySetField(root, [re], val, key, tried)) n++;
+    await sleep(110);
+  }
   if (clickCheckboxByLabel(root, /^মাটি$/)) n++;
-  for (const asset of (s7.assets || [])) { if (clickCheckboxByLabel(root, new RegExp(asset.slice(0, 5)))) n++; }
+  for (const asset of (s7.assets||[])){ if (clickCheckboxByLabel(root, new RegExp(asset.slice(0,5)))) n++; }
+  dlog('step7:', tried.join(' | '));
+  if (n===0) state.failedSteps[7] = 'ফিল্ড মেলেনি ['+tried.join(',')+']';
   return n;
 }
 
-async function fillPortalStep9() {
+async function fillPortalStep9(){
   const root = getActiveFormRoot();
   const nums = [...root.querySelectorAll('input[type="number"]')];
   const s9 = state.step9;
-  const vals = [s9.food, s9.medical, s9.education, s9.housing, s9.clothing, s9.income, s9.savings, s9.debt, s9.other];
+  const vals = [s9.food,s9.medical,s9.education,s9.housing,s9.clothing,s9.income,s9.savings,s9.debt,s9.other];
   let n = 0;
-  for (let i = 0; i < Math.min(nums.length, vals.length); i++) { if (setNativeValue(nums[i], vals[i])) n++; }
+  for (let i=0;i<Math.min(nums.length,vals.length);i++){ if (setNativeValue(nums[i], vals[i])) n++; }
+  dlog('step9 filled:', n, 'of', nums.length);
+  if (n===0) state.failedSteps[9] = 'কোনো number ইনপুট মেলেনি';
   return n;
 }
 
 /* ===== ধাপ ৮: সদস্য কার্ড ===== */
-function getPortalMemberBlocks() {
+function getPortalMemberBlocks(){
   const cards = [...document.querySelectorAll('.fm-member-card')];
-  if (cards.length >= 1) return cards;
+  if (cards.length>=1) return cards;
   const root = getActiveFormRoot();
-  const labels = [...root.querySelectorAll('label')].filter(l => /নাম\s*বাংলায়|নাম\s*\(বাংলা\)/i.test(l.textContent || ''));
+  const labels = [...root.querySelectorAll('label')].filter(l=>/নাম\s*বাংলায়|নাম\s*\(বাংলা\)/i.test(l.textContent||''));
   if (!labels.length) return [];
   const blocks = [];
-  labels.forEach(lb => {
-    let container = lb.closest('.col,[class*="col-"],.v-card,.fm-member-card') || lb.parentElement;
-    let up = container;
-    for (let d = 0; d < 4; d++) {
-      if (!up.parentElement) break;
+  labels.forEach(lb=>{
+    let up = lb.closest('.col,[class*="col-"],.v-card,.fm-member-card') || lb.parentElement;
+    for (let d=0; d<4 && up.parentElement; d++){
       up = up.parentElement;
-      if (up.querySelectorAll('.v-input,.keyboard-datepicker').length >= 8) break;
+      if (up.querySelectorAll('.v-input,.keyboard-datepicker').length>=8) break;
     }
     blocks.push(up);
   });
-  return blocks.filter((b, i, a) => a.indexOf(b) === i);
+  return blocks.filter((b,i,a)=>a.indexOf(b)===i);
 }
 
-async function fillOnePortalMemberCard(card, idx) {
+async function fillOnePortalMemberCard(card, idx){
   const m = state.members[idx]; if (!m) return 0;
   let n = 0;
   if (await setFieldByLabel(card, [/সম্পূর্ণনামবাংলায়|সম্পূর্ণনাম\(বাংলা\)|সম্পুর্ণনামবাংলায়/], m.nameBn)) n++;
@@ -656,57 +653,58 @@ async function fillOnePortalMemberCard(card, idx) {
   if (m.motherEn && await setFieldByLabel(card, [/মাতারনাম\(ইংরেজি\)/], m.motherEn)) n++;
   if (await setFieldByLabel(card, [/^লিঙ্গ/], m.gender)) n++;
   if (await setFieldByLabel(card, [/বৈবাহিকঅবস্থা/], m.marital)) n++;
-  if (await setFieldByLabel(card, [/^ধর্ম/], m.religion || 'ইসলাম')) n++;
+  if (await setFieldByLabel(card, [/^ধর্ম/], m.religion||'ইসলাম')) n++;
   if (await setFieldByLabel(card, [/জন্মতারিখ/], m.dob)) n++;
   if (await setFieldByLabel(card, [/জাতীয়পরিচিতিনম্বর|এনআইডি|জন্মনিবন্ধননম্বর/], m.idNo)) n++;
-  setRadioGroupByKeyword(card, /পরিচয়পত্রেরধরন|পরিচয়পত্রেরধরন/, m.idType === '2' ? /জন্ম/ : /জাতীয়|এনআইডি/);
+  setRadioGroupByKeyword(card,/পরিচয়পত্রেরধরন|পরিচয়পত্রেরধরন/, m.idType==='2'?/জন্ম/:/জাতীয়|এনআইডি/);
   if (await setFieldByLabel(card, [/পড়তেলিখতেপারেন|পড়তেলিখতে/], m.literacy)) n++;
   if (await setFieldByLabel(card, [/শিক্ষাগতযোগ্যতা/], m.education)) n++;
   if (await setFieldByLabel(card, [/জীবিকা|পেশা/], m.job)) n++;
   if (await setFieldByLabel(card, [/স্বাস্থ্যঅবস্থা|কর্মক্ষমতা/], m.health)) n++;
   if (await setFieldByLabel(card, [/বাৎসরিকআয়|বার্ষিকআয়|আয়/], m.income)) n++;
-  if (setRadioGroupByKeyword(card, /বর্তমানেশিক্ষার্থী|শিক্ষার্থী/, m.isStudent === 'হ্যাঁ' ? /হ্যাঁ|হ্যা/ : /না/)) n++;
-  setRadioGroupByKeyword(card, /সরকারিচাকুরিজীবী|MPO/, /না/);
-  setRadioGroupByKeyword(card, /সদস্যপ্রতিবন্ধীকিনা/, m.health === 'প্রতিবন্ধী' ? /হ্যাঁ|হ্যা/ : /না/);
-  setRadioGroupByKeyword(card, /সামাজিকনিরাপত্তাকর্মসূচি/, /না/);
-  setRadioGroupByKeyword(card, /সমাজসেবাঅধিদপ্তর/, /না/);
+  if (setRadioGroupByKeyword(card,/বর্তমানেশিক্ষার্থী|শিক্ষার্থী/, m.isStudent==='হ্যাঁ'?/হ্যাঁ|হ্যা/:/না/)) n++;
+  setRadioGroupByKeyword(card,/সরকারিচাকুরিজীবী|MPO/,/না/);
+  setRadioGroupByKeyword(card,/সদস্যপ্রতিবন্ধীকিনা/, m.health==='প্রতিবন্ধী'?/হ্যাঁ|হ্যা/:/না/);
+  setRadioGroupByKeyword(card,/সামাজিকনিরাপত্তাকর্মসূচি/,/না/);
+  setRadioGroupByKeyword(card,/সমাজসেবাঅধিদপ্তর/,/না/);
   return n;
 }
 
-async function fillStep8(targetIdx = 0) {
+async function fillStep8(targetIdx=0){
   applyChildParentFallback();
   const blocks = getPortalMemberBlocks();
   let total = 0;
-  if (!blocks.length) { dlog('Step8: no cards'); return 0; }
-  for (let cardIdx = 0; cardIdx < blocks.length; cardIdx++) {
-    const memberNum = cardIdx + 1;
-    if (targetIdx > 1 && memberNum !== targetIdx) continue;
+  if (!blocks.length){ dlog('Step8: no cards'); state.failedSteps[8]='সদস্য কার্ড পাওয়া যায়নি'; return 0; }
+  for (let cardIdx=0; cardIdx<blocks.length; cardIdx++){
+    const memberNum = cardIdx+1;
+    if (targetIdx>1 && memberNum!==targetIdx) continue;
     if (!isMemberComplete(memberNum)) continue;
     const card = blocks[cardIdx];
     const firstInput = card.querySelector('input[type="text"]');
-    if (firstInput && firstInput.disabled && memberNum === 1) continue;
-    try {
+    if (firstInput && firstInput.disabled && memberNum===1) continue;
+    try{
       const c = await fillOnePortalMemberCard(card, memberNum);
       total += c;
       state.applied[memberNum] = true;
       dlog('member', memberNum, 'filled:', c);
-    } catch (e) { dlog('member', memberNum, 'err:', e.message); }
+    }catch(e){ dlog('member', memberNum, 'err:', e.message); }
     await sleep(180);
   }
+  if (total===0) state.failedSteps[8]='সদস্য কার্ডে কোনো ফিল্ড বসেনি';
   save();
   return total;
 }
 
 /* ================= THEMES ================= */
 const THEMES = {
-  sage:   { bg: 'linear-gradient(155deg,rgba(220,247,232,.60),rgba(16,122,86,.45) 55%,rgba(11,36,28,.85))', accent: 'linear-gradient(135deg,#0f8a57,#19b374)', ink: '#f4fff9', card: 'rgba(255,255,255,.16)', border: 'rgba(255,255,255,.34)' },
-  sunset: { bg: 'linear-gradient(155deg,rgba(255,112,82,.48),rgba(124,58,237,.42) 55%,rgba(20,24,42,.85))', accent: 'linear-gradient(135deg,#ff7a59,#7c5cff)', ink: '#ffffff', card: 'rgba(255,255,255,.14)', border: 'rgba(255,255,255,.30)' },
-  slate:  { bg: 'linear-gradient(155deg,rgba(186,230,253,.45),rgba(59,130,246,.40) 55%,rgba(15,23,42,.86))', accent: 'linear-gradient(135deg,#0284c7,#4f46e5)', ink: '#f8fafc', card: 'rgba(255,255,255,.14)', border: 'rgba(255,255,255,.28)' },
-  aurora: { bg: 'linear-gradient(155deg,rgba(45,212,191,.40),rgba(168,85,247,.40) 55%,rgba(2,6,23,.88))', accent: 'linear-gradient(135deg,#2dd4bf,#a855f7)', ink: '#ecfeff', card: 'rgba(255,255,255,.14)', border: 'rgba(255,255,255,.28)' },
-  crimson:{ bg: 'linear-gradient(155deg,rgba(254,202,202,.50),rgba(220,38,38,.40) 55%,rgba(69,10,10,.88))', accent: 'linear-gradient(135deg,#ef4444,#b91c1c)', ink: '#fff1f2', card: 'rgba(255,255,255,.14)', border: 'rgba(255,255,255,.30)' },
-  amber:  { bg: 'linear-gradient(155deg,rgba(254,243,199,.55),rgba(217,119,6,.42) 55%,rgba(69,26,3,.88))', accent: 'linear-gradient(135deg,#f59e0b,#b45309)', ink: '#fffbeb', card: 'rgba(255,255,255,.16)', border: 'rgba(255,255,255,.34)' },
-  violet: { bg: 'linear-gradient(155deg,rgba(233,213,255,.50),rgba(109,40,217,.42) 55%,rgba(46,16,101,.88))', accent: 'linear-gradient(135deg,#8b5cf6,#6d28d9)', ink: '#f5f3ff', card: 'rgba(255,255,255,.15)', border: 'rgba(255,255,255,.30)' },
-  cyber:  { bg: 'linear-gradient(155deg,rgba(6,182,212,.40),rgba(236,72,153,.42) 55%,rgba(15,23,42,.90))', accent: 'linear-gradient(135deg,#06b6d4,#ec4899)', ink: '#ecfeff', card: 'rgba(255,255,255,.14)', border: 'rgba(255,255,255,.28)' }
+  sage:   {bg:'linear-gradient(155deg,rgba(220,247,232,.60),rgba(16,122,86,.45) 55%,rgba(11,36,28,.85))',accent:'linear-gradient(135deg,#0f8a57,#19b374)',ink:'#f4fff9',card:'rgba(255,255,255,.16)',border:'rgba(255,255,255,.34)'},
+  sunset: {bg:'linear-gradient(155deg,rgba(255,112,82,.48),rgba(124,58,237,.42) 55%,rgba(20,24,42,.85))',accent:'linear-gradient(135deg,#ff7a59,#7c5cff)',ink:'#ffffff',card:'rgba(255,255,255,.14)',border:'rgba(255,255,255,.30)'},
+  slate:  {bg:'linear-gradient(155deg,rgba(186,230,253,.45),rgba(59,130,246,.40) 55%,rgba(15,23,42,.86))',accent:'linear-gradient(135deg,#0284c7,#4f46e5)',ink:'#f8fafc',card:'rgba(255,255,255,.14)',border:'rgba(255,255,255,.28)'},
+  aurora: {bg:'linear-gradient(155deg,rgba(45,212,191,.40),rgba(168,85,247,.40) 55%,rgba(2,6,23,.88))',accent:'linear-gradient(135deg,#2dd4bf,#a855f7)',ink:'#ecfeff',card:'rgba(255,255,255,.14)',border:'rgba(255,255,255,.28)'},
+  crimson:{bg:'linear-gradient(155deg,rgba(254,202,202,.50),rgba(220,38,38,.40) 55%,rgba(69,10,10,.88))',accent:'linear-gradient(135deg,#ef4444,#b91c1c)',ink:'#fff1f2',card:'rgba(255,255,255,.14)',border:'rgba(255,255,255,.30)'},
+  amber:  {bg:'linear-gradient(155deg,rgba(254,243,199,.55),rgba(217,119,6,.42) 55%,rgba(69,26,3,.88))',accent:'linear-gradient(135deg,#f59e0b,#b45309)',ink:'#fffbeb',card:'rgba(255,255,255,.16)',border:'rgba(255,255,255,.34)'},
+  violet: {bg:'linear-gradient(155deg,rgba(233,213,255,.50),rgba(109,40,217,.42) 55%,rgba(46,16,101,.88))',accent:'linear-gradient(135deg,#8b5cf6,#6d28d9)',ink:'#f5f3ff',card:'rgba(255,255,255,.15)',border:'rgba(255,255,255,.30)'},
+  cyber:  {bg:'linear-gradient(155deg,rgba(6,182,212,.40),rgba(236,72,153,.42) 55%,rgba(15,23,42,.90))',accent:'linear-gradient(135deg,#06b6d4,#ec4899)',ink:'#ecfeff',card:'rgba(255,255,255,.14)',border:'rgba(255,255,255,.28)'}
 };
 const THEME_KEYS = Object.keys(THEMES);
 
@@ -714,10 +712,10 @@ const THEME_KEYS = Object.keys(THEMES);
 const host = document.createElement('div');
 host.id = HOST_ID;
 host.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:2147483647;';
-const sr = host.attachShadow({ mode: 'open' });
+const sr = host.attachShadow({mode:'open'});
 const $ = id => sr.getElementById(id);
 
-function paintShell() {
+function paintShell(){
   const th = THEMES[state.theme] || THEMES.sage;
   sr.innerHTML = `
   <style>
@@ -768,7 +766,6 @@ function paintShell() {
     .bigbtn.state-error{background:#dc2626}
     .bigbtn.sync-btn{background:linear-gradient(135deg,#007aff,#5856d6)}
     .chip{border:1px solid ${th.border};background:rgba(255,255,255,0.16);color:${th.ink};border-radius:999px;padding:5px 9px;font-size:11px;cursor:pointer;font-weight:700}
-    .chip.on{background:#fff;color:#0b2b1e}
     .ftr{display:flex;justify-content:space-between;align-items:center;padding:6px 11px;font-size:10.5px;background:rgba(0,0,0,0.30);border-top:1px solid ${th.border};gap:6px}
     .hide{display:none!important}
     .diag{position:absolute;inset:0;background:rgba(0,0,0,0.95);color:#fff;padding:10px;overflow:auto;font:10px/1.4 monospace;white-space:pre-wrap;z-index:30;border-radius:24px}
@@ -778,7 +775,7 @@ function paintShell() {
   </style>
   <div class="wrap" id="wrap">
     <div class="hdr" id="drag">
-      <div class="brand"><span class="name">AL MUHID</span><span class="ver">PRO v7.0</span></div>
+      <div class="brand"><span class="name">AL MUHID</span><span class="ver">PRO v7.1</span></div>
       <div class="tools">
         <span class="ibtn" id="tm">00:00</span>
         <select class="themeSel" id="themeSel">${THEME_KEYS.map(k=>`<option value="${k}" ${state.theme===k?'selected':''}>${k}</option>`).join('')}</select>
@@ -801,114 +798,94 @@ function paintShell() {
   renderBody();
 }
 
-function bindChrome() {
+function bindChrome(){
   const wrap = $('wrap'), drag = $('drag');
-  if (state.pos.x !== null && state.pos.y !== null) {
-    wrap.style.left = state.pos.x + 'px'; wrap.style.top = state.pos.y + 'px';
+  if (state.pos.x!==null && state.pos.y!==null){
+    wrap.style.left = state.pos.x+'px'; wrap.style.top = state.pos.y+'px';
     wrap.style.right = 'auto'; wrap.style.bottom = 'auto';
   }
-  let d = null;
-  drag.onpointerdown = e => {
+  let d=null;
+  drag.onpointerdown = e=>{
     if (e.target.closest('button,select')) return;
     const r = wrap.getBoundingClientRect();
-    d = { x: e.clientX - r.left, y: e.clientY - r.top };
-    try { drag.setPointerCapture(e.pointerId); } catch {}
+    d = {x:e.clientX-r.left, y:e.clientY-r.top};
+    try{drag.setPointerCapture(e.pointerId);}catch{}
   };
-  drag.onpointermove = e => {
+  drag.onpointermove = e=>{
     if (!d) return;
-    const x = Math.max(4, Math.min(window.innerWidth - wrap.offsetWidth - 4, e.clientX - d.x));
-    const y = Math.max(4, Math.min(window.innerHeight - wrap.offsetHeight - 4, e.clientY - d.y));
-    wrap.style.left = x + 'px'; wrap.style.top = y + 'px';
+    const x = Math.max(4, Math.min(window.innerWidth-wrap.offsetWidth-4, e.clientX-d.x));
+    const y = Math.max(4, Math.min(window.innerHeight-wrap.offsetHeight-4, e.clientY-d.y));
+    wrap.style.left = x+'px'; wrap.style.top = y+'px';
     wrap.style.right = 'auto'; wrap.style.bottom = 'auto';
-    state.pos = { x, y };
+    state.pos = {x,y};
   };
-  drag.onpointerup = () => { if (d) { d = null; save(); } };
-  $('syncBtn').onclick = () => {
-    state.autoSync = !state.autoSync; save(); paintShell();
-    if (state.autoSync) syncPortalStep(true);
-    $('st').textContent = state.autoSync ? 'অটো-সিংক চালু (ধাপ বদলালে ফিল হবে)' : 'অটো-সিংক বন্ধ';
-  };
-  $('themeSel').onchange = e => { state.theme = e.target.value; save(); paintShell(); };
-  $('zoomIn').onclick = () => { state.scale = Math.min(135, state.scale + 10); save(); $('wrap').style.transform = `scale(${state.scale/100})`; };
-  $('zoomOut').onclick = () => { state.scale = Math.max(70, state.scale - 10); save(); $('wrap').style.transform = `scale(${state.scale/100})`; };
-  $('minBtn').onclick = () => {
-    state.minimized = !state.minimized; save();
-    wrap.classList.toggle('hide', state.minimized);
-    $('miniDock').classList.toggle('show', state.minimized);
-  };
-  $('miniDock').onclick = () => {
-    state.minimized = false; save();
-    wrap.classList.remove('hide');
-    $('miniDock').classList.remove('show');
-  };
-  $('closeBtn').onclick = () => { host.remove(); };
+  drag.onpointerup = ()=>{ if (d){ d=null; save(); } };
+  $('syncBtn').onclick = ()=>{ state.autoSync=!state.autoSync; save(); paintShell(); if (state.autoSync) syncPortalStep(true); $('st').textContent = state.autoSync?'অটো-সিংক চালু':'অটো-সিংক বন্ধ'; };
+  $('themeSel').onchange = e=>{ state.theme=e.target.value; save(); paintShell(); };
+  $('zoomIn').onclick = ()=>{ state.scale=Math.min(135, state.scale+10); save(); $('wrap').style.transform=`scale(${state.scale/100})`; };
+  $('zoomOut').onclick = ()=>{ state.scale=Math.max(70, state.scale-10); save(); $('wrap').style.transform=`scale(${state.scale/100})`; };
+  $('minBtn').onclick = ()=>{ state.minimized=!state.minimized; save(); wrap.classList.toggle('hide', state.minimized); $('miniDock').classList.toggle('show', state.minimized); };
+  $('miniDock').onclick = ()=>{ state.minimized=false; save(); wrap.classList.remove('hide'); $('miniDock').classList.remove('show'); };
+  $('closeBtn').onclick = ()=>{ host.remove(); };
   $('diagBtn').onclick = showDiagnostic;
 }
 
-function showDiagnostic() {
-  const old = sr.querySelector('.diag'); if (old) { old.remove(); return; }
+function showDiagnostic(){
+  const old = sr.querySelector('.diag'); if (old){ old.remove(); return; }
   const comp = getCompleteMemberIndices();
   const lines = [
-    '=== AL MUHID v7 DIAGNOSTIC ===',
-    'URL: ' + location.href,
-    'detectedStep: ' + detectPageStep(),
-    'completeMembers: ' + JSON.stringify(comp),
-    'portalBlocks: ' + getPortalMemberBlocks().length,
-    'failedSteps: ' + JSON.stringify(state.failedSteps),
+    '=== AL MUHID v7.1 DIAGNOSTIC ===',
+    'URL: '+location.href,
+    'detectedStep: '+detectPageStep(),
+    'completeMembers: '+JSON.stringify(comp),
+    'portalBlocks: '+getPortalMemberBlocks().length,
+    'failedSteps: '+JSON.stringify(state.failedSteps),
     '',
     '--- Members ---',
-    ...[1,2,3,4,5].map(i => `#${i}: complete=${isMemberComplete(i)} age=${calcAge(state.members[i]?.dob)} idType=${state.members[i]?.idType} rule=${state.members[i]?.ruleTag || '-'} warn=${state.members[i]?.idWarning || '-'}`),
+    ...[1,2,3,4,5].map(i=>`#${i}: complete=${isMemberComplete(i)} age=${calcAge(state.members[i]?.dob)} idType=${state.members[i]?.idType} rule=${state.members[i]?.ruleTag||'-'} warn=${state.members[i]?.idWarning||'-'}`),
     '',
-    '--- Logs (last 60) ---',
-    ...logBuf.slice(-60)
+    '--- Logs (last 80) ---',
+    ...logBuf.slice(-80)
   ].join('\n');
-  const div = document.createElement('div'); div.className = 'diag';
-  div.innerHTML = `<button id="diagCopy">📋 COPY ALL</button><button id="diagClose" style="background:#dc2626;margin-left:6px">✕</button><div>${lines.replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]))}</div>`;
+  const div = document.createElement('div'); div.className='diag';
+  div.innerHTML = `<button id="diagCopy">📋 COPY ALL</button><button id="diagClose" style="background:#dc2626;margin-left:6px">✕</button><div>${lines.replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]))}</div>`;
   $('wrap').appendChild(div);
-  div.querySelector('#diagCopy').onclick = async () => {
-    try { await navigator.clipboard.writeText(lines); $('st').textContent = '✅ Copied!'; }
-    catch { alert(lines.slice(0, 2500)); }
-  };
-  div.querySelector('#diagClose').onclick = () => div.remove();
+  div.querySelector('#diagCopy').onclick = async ()=>{ try{ await navigator.clipboard.writeText(lines); $('st').textContent='✅ Copied!'; }catch{ alert(lines.slice(0,2500)); } };
+  div.querySelector('#diagClose').onclick = ()=>div.remove();
 }
 
-function renderStrip() {
+function renderStrip(){
   const s = $('strip'); if (!s) return;
-  s.innerHTML = STEPS.map(x => {
+  s.innerHTML = STEPS.map(x=>{
     const fail = state.failedSteps && state.failedSteps[x.id] ? 'fail' : '';
-    return `<button class="sbtn ${x.noAutofill ? 'no-autofill' : ''} ${state.step === x.id ? 'active' : ''} ${fail}" data-step="${x.id}">${en2bn(x.id)}. ${x.name}</button>`;
+    return `<button class="sbtn ${x.noAutofill?'no-autofill':''} ${state.step===x.id?'active':''} ${fail}" data-step="${x.id}">${en2bn(x.id)}. ${x.name}</button>`;
   }).join('');
-  s.querySelectorAll('.sbtn').forEach(b => {
-    b.onclick = () => { state.step = Number(b.dataset.step); save(); goToPortalStep(state.step); paintShell(); };
+  s.querySelectorAll('.sbtn').forEach(b=>{
+    b.onclick = ()=>{ state.step=Number(b.dataset.step); save(); goToPortalStep(state.step); paintShell(); };
   });
   const ci = $('countInfo');
   if (ci) ci.textContent = `সম্পূর্ণ: ${en2bn(getCompleteMemberIndices().length)}/${en2bn(5)}`;
 }
 
-function selectOptionsHtml(arr, sel) {
-  return arr.map(o => `<option value="${o.replace(/"/g, '&quot;')}" ${norm(sel) === norm(o) ? 'selected' : ''}>${o}</option>`).join('');
+function selectOptionsHtml(arr, sel){
+  return arr.map(o=>`<option value="${o.replace(/"/g,'&quot;')}" ${norm(sel)===norm(o)?'selected':''}>${o}</option>`).join('');
 }
 
-function renderBody() {
+function renderBody(){
   const body = $('body'); if (!body) return;
-  const s = STEPS[state.step - 1];
-  const hdr = $('hdrTitle'); // if any
+  const s = STEPS[state.step-1];
   $('stepName').textContent = s.name;
   $('stepNum').textContent = en2bn(state.step);
   const ds = $('dockStep'); if (ds) ds.textContent = en2bn(state.step);
   body.classList.toggle('hide', state.minimized);
   if (state.minimized) return;
 
-  if (s.noAutofill) {
-    body.innerHTML = `
-      <div class="card">
-        <div class="lbl" style="color:#fca5a5">সতর্কতা: "${s.name}" ধাপে অটোফিল নিষিদ্ধ (লাল মার্ক)।</div>
-        <button class="bigbtn state-error" id="bigBtn">ব্লক! এই ধাপে অটোফিল হবে না</button>
-      </div>`;
+  if (s.noAutofill){
+    body.innerHTML = `<div class="card"><div class="lbl" style="color:#fca5a5">সতর্কতা: "${s.name}" ধাপে অটোফিল নিষিদ্ধ (লাল মার্ক)।</div><button class="bigbtn state-error" id="bigBtn">ব্লক! এই ধাপে অটোফিল হবে না</button></div>`;
     return;
   }
 
-  if (state.step === 8) {
+  if (state.step===8){
     const idx = state.activeMember;
     const c = MEMBER_COLORS[idx];
     const m = state.members[idx] || emptyMember();
@@ -917,136 +894,80 @@ function renderBody() {
     body.innerHTML = `
       <div class="card">
         <div class="between row">
-          <span class="lbl">সদস্য বাছুন (লাল=অসম্পূর্ণ | সবুজ=সম্পূর্ণ ও গণনায় যুক্ত)</span>
-          <div class="row">
-            <button class="chip" id="parseOcrBtn">OCR Apply</button>
-            <button class="chip" id="promptBtn">Prompt কপি</button>
-          </div>
+          <span class="lbl">সদস্য বাছুন (লাল=অসম্পূর্ণ | সবুজ=সম্পূর্ণ)</span>
+          <div class="row"><button class="chip" id="parseOcrBtn">OCR Apply</button><button class="chip" id="promptBtn">Prompt কপি</button></div>
         </div>
         <div class="mbar" id="mbar"></div>
-        <textarea id="ocrBox" placeholder="[MEMBER-1]...[/MEMBER-1] অথবা JSON">${state.ocrRaw || ''}</textarea>
+        <textarea id="ocrBox" placeholder="[MEMBER-1]...[/MEMBER-1] অথবা JSON">${state.ocrRaw||''}</textarea>
       </div>
-
       <div class="card" style="border-color:${c.main}">
         <div class="between row">
-          <span class="lbl" style="background:${c.main};padding:2px 8px;border-radius:6px">সদস্য ${en2bn(idx)} ${age !== null ? '· বয়স ' + en2bn(age) : ''} ${complete ? '✅ সম্পূর্ণ' : '⚠ অসম্পূর্ণ'}</span>
+          <span class="lbl" style="background:${c.main};padding:2px 8px;border-radius:6px">সদস্য ${en2bn(idx)} ${age!==null?'· বয়স '+en2bn(age):''} ${complete?'✅ সম্পূর্ণ':'⚠ অসম্পূর্ণ'}</span>
           <button class="chip" id="resetMemberBtn">↻ Reset</button>
         </div>
-        ${m.idWarning ? `<div class="meta" style="color:#fde68a">⚠ ${m.idWarning}</div>` : ''}
-
+        ${m.idWarning?`<div class="meta" style="color:#fde68a">⚠ ${m.idWarning}</div>`:''}
         <div class="grid2">
-          <div class="fbox"><label>সম্পর্ক</label>
-            <select data-mf="relation">${selectOptionsHtml([''].concat(RELATION_OPTS), m.relation)}</select>
-          </div>
-          <div class="fbox"><label>লিঙ্গ</label>
-            <select data-mf="gender">${selectOptionsHtml(['', 'নারী', 'পুরুষ'], m.gender)}</select>
-          </div>
-          <div class="fbox"><label>নাম (বাংলা)</label><input data-mf="nameBn" value="${(m.nameBn || '').replace(/"/g, '&quot;')}"/></div>
-          <div class="fbox"><label>নাম (ইংরেজি)</label><input data-mf="nameEn" value="${(m.nameEn || '').replace(/"/g, '&quot;')}"/></div>
-          <div class="fbox"><label>পরিচয়পত্রের ধরন</label>
-            <select data-mf="idType"><option value="1" ${m.idType === '1' ? 'selected' : ''}>জাতীয় পরিচিতি নম্বর (এনআইডি)</option><option value="2" ${m.idType === '2' ? 'selected' : ''}>জন্মনিবন্ধন নম্বর</option></select>
-          </div>
-          <div class="fbox ${m.idWarning ? 'warn' : ''}"><label>আইডি নম্বর</label><input data-mf="idNo" inputmode="numeric" value="${(m.idNo || '').replace(/"/g, '&quot;')}"/></div>
-          <div class="fbox"><label>জন্ম তারিখ (DD/MM/YYYY)</label><input data-mf="dob" placeholder="DD/MM/YYYY" value="${(m.dob || '').replace(/"/g, '&quot;')}"/></div>
-          <div class="fbox"><label>বৈবাহিক অবস্থা</label>
-            <select data-mf="marital">${selectOptionsHtml([''].concat(MARITAL_OPTS), m.marital)}</select>
-          </div>
-          <div class="fbox"><label>ধর্ম</label>
-            <select data-mf="religion">${selectOptionsHtml([''].concat(RELIGION_OPTS), m.religion)}</select>
-          </div>
-          <div class="fbox"><label>পিতার নাম (বাংলা)</label><input data-mf="fatherBn" value="${(m.fatherBn || '').replace(/"/g, '&quot;')}"/></div>
-          <div class="fbox"><label>পিতার নাম (ইংরেজি)</label><input data-mf="fatherEn" value="${(m.fatherEn || '').replace(/"/g, '&quot;')}"/></div>
-          <div class="fbox"><label>মাতার নাম (বাংলা)</label><input data-mf="motherBn" value="${(m.motherBn || '').replace(/"/g, '&quot;')}"/></div>
-          <div class="fbox"><label>মাতার নাম (ইংরেজি)</label><input data-mf="motherEn" value="${(m.motherEn || '').replace(/"/g, '&quot;')}"/></div>
+          <div class="fbox"><label>সম্পর্ক</label><select data-mf="relation">${selectOptionsHtml([''].concat(RELATION_OPTS), m.relation)}</select></div>
+          <div class="fbox"><label>লিঙ্গ</label><select data-mf="gender">${selectOptionsHtml(['','নারী','পুরুষ'], m.gender)}</select></div>
+          <div class="fbox"><label>নাম (বাংলা)</label><input data-mf="nameBn" value="${(m.nameBn||'').replace(/"/g,'&quot;')}"/></div>
+          <div class="fbox"><label>নাম (ইংরেজি)</label><input data-mf="nameEn" value="${(m.nameEn||'').replace(/"/g,'&quot;')}"/></div>
+          <div class="fbox"><label>পরিচয়পত্রের ধরন</label><select data-mf="idType"><option value="1" ${m.idType==='1'?'selected':''}>জাতীয় পরিচিতি নম্বর (এনআইডি)</option><option value="2" ${m.idType==='2'?'selected':''}>জন্মনিবন্ধন নম্বর</option></select></div>
+          <div class="fbox ${m.idWarning?'warn':''}"><label>আইডি নম্বর</label><input data-mf="idNo" inputmode="numeric" value="${(m.idNo||'').replace(/"/g,'&quot;')}"/></div>
+          <div class="fbox"><label>জন্ম তারিখ (DD/MM/YYYY)</label><input data-mf="dob" placeholder="DD/MM/YYYY" value="${(m.dob||'').replace(/"/g,'&quot;')}"/></div>
+          <div class="fbox"><label>বৈবাহিক অবস্থা</label><select data-mf="marital">${selectOptionsHtml([''].concat(MARITAL_OPTS), m.marital)}</select></div>
+          <div class="fbox"><label>ধর্ম</label><select data-mf="religion">${selectOptionsHtml([''].concat(RELIGION_OPTS), m.religion)}</select></div>
+          <div class="fbox"><label>পিতার নাম (বাংলা)</label><input data-mf="fatherBn" value="${(m.fatherBn||'').replace(/"/g,'&quot;')}"/></div>
+          <div class="fbox"><label>পিতার নাম (ইংরেজি)</label><input data-mf="fatherEn" value="${(m.fatherEn||'').replace(/"/g,'&quot;')}"/></div>
+          <div class="fbox"><label>মাতার নাম (বাংলা)</label><input data-mf="motherBn" value="${(m.motherBn||'').replace(/"/g,'&quot;')}"/></div>
+          <div class="fbox"><label>মাতার নাম (ইংরেজি)</label><input data-mf="motherEn" value="${(m.motherEn||'').replace(/"/g,'&quot;')}"/></div>
         </div>
-
         <div class="rulebox">
-          <h4>৬টি শর্ত/ম্যানুয়াল ঘর (পোর্টালের হুবহু অপশন) — ${m.ruleTag || 'রুল অপেক্ষমাণ'}</h4>
+          <h4>৬টি শর্ত/ম্যানুয়াল ঘর — ${m.ruleTag||'রুল অপেক্ষমাণ'}</h4>
           <div class="grid2">
-            <div class="fbox"><label>পড়তে/লিখতে পারেন</label>
-              <select data-mf="literacy">${selectOptionsHtml([''].concat(LIT_OPTS), m.literacy)}</select>
-            </div>
-            <div class="fbox"><label>শিক্ষাগত যোগ্যতা</label>
-              <select data-mf="education">${selectOptionsHtml([''].concat(EDU_OPTS), m.education)}</select>
-            </div>
-            <div class="fbox"><label>বর্তমানে শিক্ষার্থী? (৩–৩৪ বছর)</label>
-              <select data-mf="isStudent">${selectOptionsHtml(['', 'হ্যাঁ', 'না'], m.isStudent)}</select>
-            </div>
-            <div class="fbox"><label>জীবিকা/পেশা</label>
-              <select data-mf="job">${selectOptionsHtml([''].concat(JOB_OPTS), m.job)}</select>
-            </div>
-            <div class="fbox"><label>স্বাস্থ্য অবস্থা/কর্মক্ষমতা</label>
-              <select data-mf="health">${selectOptionsHtml([''].concat(HEALTH_OPTS), m.health)}</select>
-            </div>
-            <div class="fbox"><label>বাৎসরিক আয় (টাকায়)</label>
-              <select data-mf="income">${selectOptionsHtml([''].concat(INCOME_OPTS), m.income)}</select>
-            </div>
+            <div class="fbox"><label>পড়তে/লিখতে পারেন</label><select data-mf="literacy">${selectOptionsHtml([''].concat(LIT_OPTS), m.literacy)}</select></div>
+            <div class="fbox"><label>শিক্ষাগত যোগ্যতা</label><select data-mf="education">${selectOptionsHtml([''].concat(EDU_OPTS), m.education)}</select></div>
+            <div class="fbox"><label>বর্তমানে শিক্ষার্থী? (৩–৩৪ বছর)</label><select data-mf="isStudent">${selectOptionsHtml(['','হ্যাঁ','না'], m.isStudent)}</select></div>
+            <div class="fbox"><label>জীবিকা/পেশা</label><select data-mf="job">${selectOptionsHtml([''].concat(JOB_OPTS), m.job)}</select></div>
+            <div class="fbox"><label>স্বাস্থ্য অবস্থা/কর্মক্ষমতা</label><select data-mf="health">${selectOptionsHtml([''].concat(HEALTH_OPTS), m.health)}</select></div>
+            <div class="fbox"><label>বাৎসরিক আয় (টাকায়)</label><select data-mf="income">${selectOptionsHtml([''].concat(INCOME_OPTS), m.income)}</select></div>
           </div>
         </div>
-
         <button class="bigbtn" id="bigBtn">এই ধাপ (সদস্য ${en2bn(idx)}) অটোফিল করুন</button>
         <button class="chip" id="fillAllMembersBtn" style="text-align:center;">সম্পূর্ণ সদস্যদের ওয়েব কার্ডে অটোফিল</button>
       </div>`;
-
     const mbar = $('mbar');
-    for (let i = 1; i <= 5; i++) {
+    for (let i=1;i<=5;i++){
       const b = document.createElement('button');
-      const hasAny = state.members[i] && Object.values(state.members[i]).some(v => String(v || '').trim());
-      b.className = 'mbtn' + (isMemberComplete(i) ? ' complete' : '') + (state.activeMember === i ? ' active' : '') + (hasAny && !isMemberComplete(i) ? ' warn' : '');
+      const hasAny = state.members[i] && Object.values(state.members[i]).some(v=>String(v||'').trim());
+      b.className = 'mbtn'+(isMemberComplete(i)?' complete':'')+(state.activeMember===i?' active':'')+(hasAny&&!isMemberComplete(i)?' warn':'');
       b.textContent = en2bn(i);
-      b.onclick = () => { state.activeMember = i; save(); renderBody(); };
+      b.onclick = ()=>{ state.activeMember=i; save(); renderBody(); };
       mbar.appendChild(b);
     }
-
-    body.querySelectorAll('[data-mf]').forEach(el => {
+    body.querySelectorAll('[data-mf]').forEach(el=>{
       const key = el.dataset.mf;
-      const isText = el.tagName === 'INPUT';
-      if (isText) {
-        el.oninput = () => {
-          state.members[idx][key] = el.value;
-          if (key === 'idNo') analyzeMemberId(state.members[idx]);
-          save();
-        };
-        el.onchange = () => {
-          if (key === 'dob') state.members[idx][key] = normalizeDob(el.value);
-          state.members[idx][key] = el.value.trim();
-          applyMemberRules(idx);
-          applyChildParentFallback();
-          save();
-          // ফোকাস না হারিয়ে শুধু নির্ভরশীল অংশ আপডেট করি
-          const ruleH4 = body.querySelector('.rulebox h4');
-          if (ruleH4) ruleH4.textContent = `৬টি শর্ত/ম্যানুয়াল ঘর (পোর্টালের হুবহু অপশন) — ${state.members[idx].ruleTag || 'রুল অপেক্ষমাণ'}`;
-          // ৬টি রুল ফিল্ডের মান সিঙ্ক
-          ['literacy', 'education', 'isStudent', 'job', 'health', 'income'].forEach(k => {
-            const se = body.querySelector(`select[data-mf="${k}"]`);
-            if (se) se.value = state.members[idx][k] || '';
-          });
-          renderStrip();
-          renderBody(); // বাটনের কালার ও badge আপডেট
-        };
-      } else {
-        el.onchange = () => {
-          state.members[idx][key] = el.value;
-          if (key === 'isStudent' && el.value === 'হ্যাঁ') state.members[idx].job = 'ছাত্র/ছাত্রী';
-          if (key === 'dob') state.members[idx].dob = normalizeDob(el.value);
-          applyMemberRules(idx);
-          applyChildParentFallback();
-          save();
-          renderStrip();
-          renderBody();
-        };
-      }
+      const isText = el.tagName==='INPUT';
+      el.oninput = ()=>{
+        state.members[idx][key] = el.value;
+        if (key==='idNo') analyzeMemberId(state.members[idx]);
+        save();
+      };
+      el.onchange = ()=>{
+        if (key==='dob') state.members[idx].dob = normalizeDob(el.value);
+        else state.members[idx][key] = el.value.trim();
+        applyMemberRules(idx);
+        applyChildParentFallback();
+        save(); renderStrip(); renderBody();
+      };
     });
-
-    $('resetMemberBtn').onclick = () => { state.members[idx] = emptyMember(); state.applied[idx] = false; save(); renderStrip(); renderBody(); };
-
+    $('resetMemberBtn').onclick = ()=>{ state.members[idx]=emptyMember(); state.applied[idx]=false; save(); renderStrip(); renderBody(); };
     const ocrBox = $('ocrBox');
-    ocrBox.oninput = () => { state.ocrRaw = ocrBox.value; save(); };
-    $('parseOcrBtn').onclick = () => {
+    ocrBox.oninput = ()=>{ state.ocrRaw=ocrBox.value; save(); };
+    $('parseOcrBtn').onclick = ()=>{
       const list = parseOcrText(ocrBox.value);
-      if (!list.length) { $('st').textContent = 'কোনো সদস্য পাওয়া যায়নি'; return; }
-      list.forEach((o, i) => {
-        const k = Math.max(1, Math.min(5, o.memberIndex || i + 1));
+      if (!list.length){ $('st').textContent='কোনো সদস্য পাওয়া যায়নি'; return; }
+      list.forEach((o,i)=>{
+        const k = Math.max(1,Math.min(5,o.memberIndex||i+1));
         state.members[k] = Object.assign({}, state.members[k], o);
         applyMemberRules(k);
         state.applied[k] = isMemberComplete(k);
@@ -1054,84 +975,72 @@ function renderBody() {
       applyChildParentFallback(); save(); renderStrip(); renderBody();
       $('st').textContent = `${list.length} জন সদস্য লোড ও রুল প্রয়োগ`;
     };
-    $('promptBtn').onclick = () => { copyText(makeOcrPrompt()); $('st').textContent = 'Prompt কপি হয়েছে'; };
+    $('promptBtn').onclick = ()=>{ copyText(makeOcrPrompt()); $('st').textContent='Prompt কপি হয়েছে'; };
     $('bigBtn').onclick = runCurrentAutofill;
-    $('fillAllMembersBtn').onclick = async () => {
-      const c = await fillStep8(0);
-      $('st').textContent = `${c}টি ফিল্ড ওয়েব কার্ডে বসেছে`;
-    };
+    $('fillAllMembersBtn').onclick = async ()=>{ const c = await fillStep8(0); $('st').textContent = `${c}টি ফিল্ড ওয়েব কার্ডে বসেছে`; };
     return;
   }
 
-  // Step 1,2,4,5,6,7,9
   const comp = getCompleteMemberIndices();
-  const mobileCard = state.step === 2 ? `
+  const mobileCard = state.step===2 ? `
     <div class="card">
       <div class="lbl">ধাপ ২ — মোবাইল নম্বর (পোর্টালে বসবে)</div>
-      <div class="fbox"><label>খানাপ্রধানের মোবাইল নম্বর</label>
-        <input id="wMobile" inputmode="tel" placeholder="01XXXXXXXXX" value="${(state.area.mobile || '').replace(/"/g, '&quot;')}"/>
-      </div>
+      <div class="fbox"><label>খানাপ্রধানের মোবাইল নম্বর</label><input id="wMobile" inputmode="tel" placeholder="01XXXXXXXXX" value="${(state.area.mobile||'').replace(/"/g,'&quot;')}"/></div>
     </div>` : '';
   body.innerHTML = `
     <div class="card">
       <div class="lbl">ধাপ ${en2bn(state.step)} · ${s.name}</div>
-      <div class="meta">সম্পূর্ণ সদস্য (গণনায় যুক্ত): ${en2bn(comp.length)} জন [${comp.map(en2bn).join(', ')}]</div>
-      <button class="bigbtn" id="bigBtn">এই ধ্রম অটোফিল করুন</button>
+      <div class="meta">সম্পূর্ণ সদস্য: ${en2bn(comp.length)} জন [${comp.map(en2bn).join(', ')}]</div>
+      <button class="bigbtn" id="bigBtn">এই ফ্রম অটোফিল করুন</button>
       <button class="bigbtn sync-btn" id="autoSyncAllBtn">🚀 অটো-সিংক (সব ধাপ ১→৯ অটোফিল)</button>
     </div>
     ${mobileCard}
     <div class="card">
       <div class="lbl">দ্রুত সারাংশ</div>
-      <div class="meta">সদস্য ১: <b>${state.members[1]?.nameBn || 'খালি'}</b> · বয়স: ${calcAge(state.members[1]?.dob) ?? '-'}</div>
+      <div class="meta">সদস্য ১: <b>${state.members[1]?.nameBn||'খালি'}</b> · বয়স: ${calcAge(state.members[1]?.dob)??'-'}</div>
     </div>`;
   $('bigBtn').onclick = runCurrentAutofill;
   $('autoSyncAllBtn').onclick = autoSyncAll;
   const wm = $('wMobile');
-  if (wm) {
-    wm.oninput = () => { state.area.mobile = wm.value.trim(); save(); };
-    wm.onchange = () => { state.area.mobile = wm.value.replace(/[^\d+]/g, ''); save(); };
+  if (wm){
+    wm.oninput = ()=>{ state.area.mobile = wm.value.trim(); save(); };
+    wm.onchange = ()=>{ state.area.mobile = wm.value.replace(/[^\d+]/g,''); save(); };
   }
 }
 
-async function autoSyncAll() {
+async function autoSyncAll(){
   const btn = $('autoSyncAllBtn');
-  if (btn) { btn.className = 'bigbtn state-success'; btn.textContent = '⏳ অটো-সিংক চলছে...'; }
-  // মেম্বার যাচাই ও রুল
-  for (let i = 1; i <= 5; i++) applyMemberRules(i);
-  applyChildParentFallback();
-  save();
+  if (btn){ btn.className='bigbtn state-success'; btn.textContent='⏳ অটো-সিংক চলছে...'; }
+  for (let i=1;i<=5;i++) applyMemberRules(i);
+  applyChildParentFallback(); save();
   state.failedSteps = {};
   let total = 0;
-  for (let s = 1; s <= 9; s++) {
-    if (s === 3) continue;
+  for (let s=1;s<=9;s++){
+    if (s===3) continue;
     $('st').textContent = `⏳ ধাপ ${en2bn(s)} অটোফিল...`;
     goToPortalStep(s);
     await sleep(350);
     state.step = s; save(); renderStrip(); renderBody();
-    let n = 0, errMsg = '';
-    try {
-      if (s === 1) n = await fillStep1();
-      else if (s === 2) n = await fillStep2();
-      else if (s === 4) n = await fillStep4();
-      else if (s === 5) n = await fillStep5();
-      else if (s === 6) n = await fillStep6();
-      else if (s === 7) n = await fillStep7();
-      else if (s === 8) n = await fillStep8(0);
-      else if (s === 9) n = await fillPortalStep9();
-    } catch (e) { errMsg = e.message; }
-    total += n || 0;
-    if ((n || 0) === 0 || errMsg) {
-      state.failedSteps[s] = errMsg || '০ ফিল্ড ফিল হয়েছে';
-    } else {
-      delete state.failedSteps[s];
-    }
-    save();
-    renderStrip();
+    let n=0, err='';
+    try{
+      if (s===1) n = await fillStep1();
+      else if (s===2) n = await fillStep2();
+      else if (s===4) n = await fillStep4();
+      else if (s===5) n = await fillStep5();
+      else if (s===6) n = await fillStep6();
+      else if (s===7) n = await fillStep7();
+      else if (s===8) n = await fillStep8(0);
+      else if (s===9) n = await fillPortalStep9();
+    }catch(e){ err=e.message; }
+    total += n||0;
+    if ((n||0)===0 || err) state.failedSteps[s] = err || '০ ফিল্ড ফিল হয়েছে';
+    else delete state.failedSteps[s];
+    save(); renderStrip();
     await sleep(280);
   }
-  paintShell(); // ধাপ স্ট্রিপে ব্যর্থ ধাপ হাইলাইট দেখাবে
+  paintShell();
   const firstFail = Object.keys(state.failedSteps)[0];
-  if (firstFail) {
+  if (firstFail){
     state.step = Number(firstFail); save(); goToPortalStep(state.step); paintShell();
     $('st').textContent = `⚠ ধাপ ${en2bn(firstFail)} ব্যর্থ — ম্যানুয়ালি যাচাই করুন`;
   } else {
@@ -1140,84 +1049,67 @@ async function autoSyncAll() {
   }
 }
 
-async function runCurrentAutofill() {
-  const s = STEPS[state.step - 1];
-  const btn = $('bigBtn');
-  if (!btn) return;
-  if (s.noAutofill) {
-    btn.className = 'bigbtn state-error';
-    btn.textContent = 'ব্লক! এই ধাপে অটোফিল নিষিদ্ধ';
-    return;
-  }
-  btn.className = 'bigbtn';
-  btn.textContent = '⏳ ফিল হচ্ছে...';
-  try {
-    if (state.step === 8) { for (let i = 1; i <= 5; i++) applyMemberRules(i); }
+async function runCurrentAutofill(){
+  const s = STEPS[state.step-1];
+  const btn = $('bigBtn'); if (!btn) return;
+  if (s.noAutofill){ btn.className='bigbtn state-error'; btn.textContent='ব্লক! এই ধাপে অটোফিল নিষিদ্ধ'; return; }
+  btn.className='bigbtn'; btn.textContent='⏳ ফিল হচ্ছে...';
+  try{
+    if (state.step===8) for (let i=1;i<=5;i++) applyMemberRules(i);
     applyChildParentFallback();
-    let n = 0, err = '';
-    try {
-      if (state.step === 1) n = await fillStep1();
-      else if (state.step === 2) n = await fillStep2();
-      else if (state.step === 4) n = await fillStep4();
-      else if (state.step === 5) n = await fillStep5();
-      else if (state.step === 6) n = await fillStep6();
-      else if (state.step === 7) n = await fillStep7();
-      else if (state.step === 8) n = await fillStep8(state.activeMember);
-      else if (state.step === 9) n = await fillPortalStep9();
-    } catch (e) { err = e.message; }
-    if (n > 0 && !err) {
+    let n=0, err='';
+    try{
+      if (state.step===1) n = await fillStep1();
+      else if (state.step===2) n = await fillStep2();
+      else if (state.step===4) n = await fillStep4();
+      else if (state.step===5) n = await fillStep5();
+      else if (state.step===6) n = await fillStep6();
+      else if (state.step===7) n = await fillStep7();
+      else if (state.step===8) n = await fillStep8(state.activeMember);
+      else if (state.step===9) n = await fillPortalStep9();
+    }catch(e){ err=e.message; }
+    if (n>0 && !err){
       delete state.failedSteps[state.step];
-      btn.className = 'bigbtn state-success';
+      btn.className='bigbtn state-success';
       btn.textContent = `সফল! ${s.name} — ${n}টি ফিল্ড`;
       $('st').textContent = `ধাপ ${en2bn(state.step)} সম্পন্ন`;
     } else {
       state.failedSteps[state.step] = err || 'কোনো ফিল্ড মেলেনি';
-      btn.className = 'bigbtn state-error';
+      btn.className='bigbtn state-error';
       btn.textContent = 'ব্যর্থ! এই ধাপ ম্যানুয়ালি যাচাই করুন';
       $('st').textContent = `⚠ ধাপ ${en2bn(state.step)} ব্যর্থ`;
     }
-    save();
-    renderStrip();
-  } catch (e) {
-    state.failedSteps[state.step] = e.message;
-    save();
-    btn.className = 'bigbtn state-error';
-    btn.textContent = 'ত্রুটি: ' + e.message;
+    save(); renderStrip();
+  }catch(e){
+    state.failedSteps[state.step] = e.message; save();
+    btn.className='bigbtn state-error'; btn.textContent='ত্রুটি: '+e.message;
     renderStrip();
   }
 }
 
-let lastStep = 0;
-function syncPortalStep(force = false) {
+let lastStep=0;
+function syncPortalStep(force=false){
   if (!state.autoSync && !force) return;
   const cur = detectPageStep();
-  if (cur && cur !== lastStep) {
-    lastStep = cur;
-    state.step = cur;
-    save();
-    paintShell();
+  if (cur && cur!==lastStep){
+    lastStep = cur; state.step = cur; save(); paintShell();
   }
 }
 
-window.__AL_MUHID_DEBUG = () => {
-  console.log('STATE', state);
-  console.log('complete', getCompleteMemberIndices());
-  console.log('failed', state.failedSteps);
-  return 'debug printed';
-};
+window.__AL_MUHID_DEBUG = ()=>{ console.log('STATE',state); console.log('complete',getCompleteMemberIndices()); console.log('failed',state.failedSteps); return 'debug printed'; };
 
 document.body.appendChild(host);
 paintShell();
 syncPortalStep(true);
 
-setInterval(() => {
-  state.elapsed = (state.elapsed || 0) + 1; save();
+setInterval(()=>{
+  state.elapsed = (state.elapsed||0)+1; save();
   const tm = $('tm');
-  if (tm) tm.textContent = `${String(Math.floor(state.elapsed / 60)).padStart(2, '0')}:${String(state.elapsed % 60).padStart(2, '0')}`;
+  if (tm) tm.textContent = `${String(Math.floor(state.elapsed/60)).padStart(2,'0')}:${String(state.elapsed%60).padStart(2,'0')}`;
   if (state.autoSync) syncPortalStep();
 }, 1000);
 
-try {
-  new MutationObserver(() => syncPortalStep()).observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['class', 'aria-selected'] });
-} catch {}
+try{
+  new MutationObserver(()=>syncPortalStep()).observe(document.body,{childList:true,subtree:true,attributes:true,attributeFilter:['class','aria-selected']});
+}catch{}
 })();

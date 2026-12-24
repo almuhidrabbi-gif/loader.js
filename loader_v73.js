@@ -74,19 +74,21 @@ function emptyMember(idx){
     m.gender = 'নারী';
     m.marital = 'বিবাহিত';
     m.religion = 'ইসলাম';
+  } else {
+    m.marital = 'অবিবাহিত';
   }
   return m;
 }
 
 const DEFAULTS = {
   step:1, activeMember:1, expandedMember:null, theme:'sage', scale:100, minimized:false, autoSync:true,
-  dashboardOpen:true, posIndex:0,
+  dashboardOpen:true,
   elapsed:0, pos:{x:null,y:null},
   area:{div:'ময়মনসিংহ',dist:'ময়মনসিংহ',areaType:'উপজেলা',upazila:'গৌরীপুর',subLoc:'গৌরীপুর',
     pourashava:'GAURIPUR PAURASHAVA',ward:'ওয়ার্ড নং ০২',house:'',post:'2270',village:'',
     bank:'সোনালী ব্যাংক',branch:'গৌরীপুর শাখা',mobile:'',sameAddress:true},
   step5:{social:'না',mfs:'কোন হিসাব খোলা নেই',abroadMale:'০',abroadFemale:'০',abroadThird:'০'},
-  step7:{ethnicity:'না',residence:'জেলা পৌরসভা',landOwnership:'নিজস্ব',spouseEdu:'স্বামী নেই',
+  step7:{ethnicity:'না',residence:'জেলা পৌরসভা',landOwnership:'নিজস্ব',spouseEdu:'স্বামী নেই/ প্রযোজ্য নয়',
     separateKitchen:'না',separateRoom:'না',roof:'টিন/কাঠ',wall:'টিন/কাঠের',water:'টিউবওয়েল',
     fuel:'খড়/পাতা',lpg:'০ কেজি',toilet:'স্যানিটারি',electricity:'জাতীয় গ্রিড',
     landSize:'০.৫০',foreignRemittance:'না',workType:'অকৃষি খাতে শ্রম',diesel:'০ কেজি',
@@ -134,7 +136,6 @@ if (!state.members) state.members = DEFAULTS.members;
 if (!state.expandedMember && state.expandedMember !== null) state.expandedMember = null;
 if (typeof state.dashboardOpen !== 'boolean') state.dashboardOpen = true;
 if (!Array.isArray(state.history)) state.history = [];
-if (typeof state.posIndex !== 'number') state.posIndex = 0;
 const save = ()=>{try{localStorage.setItem(STORAGE_KEY, JSON.stringify(state));}catch{}};
 
 const copyText = t=>{
@@ -173,6 +174,7 @@ function analyzeMemberId(m){
   else m.idWarning='';
 }
 
+/* ⭐ MARITAL RULE UPDATED */
 function applyMemberRules(idx){
   const m = state.members[idx];
   if (!m) return;
@@ -181,9 +183,10 @@ function applyMemberRules(idx){
     if (!m.gender) m.gender = 'নারী';
     if (!m.marital) m.marital = 'বিবাহিত';
     if (!m.religion) m.religion = 'ইসলাম';
-  }
-  if (idx > 1 && /স্বামী|স্ত্রী/.test(m.relation || '')){
+  } else if (/স্বামী|স্ত্রী/.test(m.relation || '')){
     m.marital = 'বিবাহিত';
+  } else {
+    m.marital = 'অবিবাহিত';
   }
   analyzeMemberId(m);
   const age = calcAge(m.dob);
@@ -258,15 +261,21 @@ function applyChildParentFallback(){
   }
 }
 
+/* ⭐ NEW STEP 7 EDUCATION MAPPING */
 function mapEduForStep7(edu){
   if (!edu) return 'নিরক্ষর';
   const n = norm(edu);
-  if (/নিরক্ষর/.test(n)) return 'নিরক্ষর';
-  if (/প্রাথমিক|১ম|প্লে|নার্সারি|কেজি/.test(n)) return 'প্রাথমিক';
-  if (/মাধ্যমিক|এসএসসি|দাখিল|৬ষ্ঠ|৭ম|৮ম|৯ম/.test(n)) return 'মাধ্যমিক';
-  if (/উচ্চমাধ্যমিক|এইচএসসি|আলিম/.test(n)) return 'উচ্চ মাধ্যমিক';
-  if (/স্নাতক|ডিগ্রি/.test(n)) return 'স্নাতক';
-  return edu;
+  if (/নিরক্ষর|কোনোশিক্ষা|কোনশিক্ষা|যায়নি/.test(n)) return 'নিরক্ষর';
+  if (/স্নাতক|কামিল|পিএইচডি|এমবিবিএস|বিডিএস|নার্সিং|মিডওয়াইফারি|ইঞ্জিনিয়ারিং|বিএসসি|মাস্টার|ডিগ্রি/.test(n)) {
+    return 'ক্লাস ১৩ শ্রেণির বেশী';
+  }
+  if (/এইচএসসি|আলিম|এলেভেল|এসএসসি|দাখিল|ওলেভেল|৯ম|অষ্টম|জেএসসি|জেডিসি|৬ষ্ঠ|৭ম|৮ম/.test(n)) {
+    return 'ক্লাস ৬-১২ শ্রেণি পর্যন্ত';
+  }
+  if (/প্লে|নার্সারি|কেজি|প্রাক|১ম|২য়|৩য়|৪র্থ|৫ম|পিইসি|ইবতেদায়ী|প্রাথমিক/.test(n)) {
+    return 'ক্লাস ১-৫ শ্রেণি পর্যন্ত';
+  }
+  return 'নিরক্ষর';
 }
 
 function getSpouseIdx(){
@@ -373,6 +382,7 @@ function showHistory(){
       const entry = state.history.find(h => h.id === id);
       if (!entry || !entry.snapshot) return;
       state.members = JSON.parse(JSON.stringify(entry.snapshot));
+      for (let i=1;i<=5;i++) applyMemberRules(i);
       save(); renderStrip(); renderBody(); div.remove();
       $('st').textContent = '✅ লোড হয়েছে: ' + (entry.headName || '');
     };
@@ -385,24 +395,6 @@ function showHistory(){
       save(); div.remove(); showHistory();
     };
   });
-}
-
-/* ============ POSITION CYCLE ============ */
-function applyPosition(idx){
-  const wrap = $('wrap');
-  if (!wrap) return;
-  const positions = [
-    {top:'8px',right:'8px',bottom:'auto',left:'auto'},
-    {top:'8px',left:'8px',bottom:'auto',right:'auto'},
-    {bottom:'8px',left:'8px',top:'auto',right:'auto'},
-    {bottom:'8px',right:'8px',top:'auto',left:'auto'}
-  ];
-  const p = positions[idx % 4];
-  wrap.style.top = p.top;
-  wrap.style.right = p.right;
-  wrap.style.bottom = p.bottom;
-  wrap.style.left = p.left;
-  wrap.style.transformOrigin = idx === 0 || idx === 3 ? 'top right' : 'top left';
 }
 
 function makeOcrPrompt(){
@@ -532,36 +524,39 @@ function setNativeValue(el, value){
 
 function getLabelOfWrap(wrap){
   if (!wrap) return '';
-  const inner = wrap.querySelector(':scope > label, :scope > .v-label');
-  if (inner && spaceNorm(inner.textContent) && inner.textContent.trim().length > 2) {
+  const inner = wrap.querySelector('.v-label, label');
+  if (inner){
     const t = spaceNorm(inner.textContent);
-    if (!/^(হ্যাঁ|হ্যা|না|পুরুষ|নারী)$/.test(t)) return t;
+    if (t && t.length > 2 && !/^(হ্যাঁ|হ্যা|না|পুরুষ|নারী)$/.test(t)) return t;
   }
   let sib = wrap.previousElementSibling;
-  for (let i=0;i<4 && sib;i++, sib=sib.previousElementSibling){
+  for (let i=0;i<5 && sib;i++, sib=sib.previousElementSibling){
     if (sib.classList?.contains('v-input') && !sib.classList?.contains('v-input--selection-controls')) break;
-    if (sib.tagName==='LABEL' && spaceNorm(sib.textContent)) return spaceNorm(sib.textContent);
-    const l = sib.querySelector?.(':scope > label, label, .v-label');
-    if (l && spaceNorm(l.textContent)) return spaceNorm(l.textContent);
+    if (sib.querySelectorAll('.v-input').length > 0) break;
+    const t = spaceNorm(sib.textContent);
+    if (t && t.length >= 4 && t.length < 350) return t;
   }
   let p = wrap.parentElement;
   for (let d=0; d<3 && p; d++, p=p.parentElement){
-    const l = p.querySelector?.(':scope > label, :scope > span > label, :scope > .v-label');
-    if (l && spaceNorm(l.textContent) && l.textContent.trim().length > 2) return spaceNorm(l.textContent);
+    const l = p.querySelector(':scope > label, :scope > .v-label, :scope > p, :scope > span');
+    if (l && !l.contains(wrap)){
+      const t = spaceNorm(l.textContent);
+      if (t && t.length >= 4 && t.length < 350) return t;
+    }
     const ps = p.previousElementSibling;
-    if (ps){
-      if (ps.tagName==='LABEL' && spaceNorm(ps.textContent)) return spaceNorm(ps.textContent);
-      const pl = ps.querySelector?.(':scope > label, label, .v-label');
-      if (pl && spaceNorm(pl.textContent)) return spaceNorm(pl.textContent);
+    if (ps && ps.querySelectorAll('.v-input').length === 0){
+      const t = spaceNorm(ps.textContent);
+      if (t && t.length >= 4 && t.length < 350) return t;
     }
   }
   const col = wrap.closest('.col,.v-col,[class*="col-"],.fm-member-card,.v-card');
   if (col){
     for (const child of col.children){
       if (child === wrap || child.contains(wrap)) break;
-      if (child.tagName==='LABEL' && spaceNorm(child.textContent)) return spaceNorm(child.textContent);
-      const l = child.querySelector?.(':scope > label, label');
-      if (l && spaceNorm(l.textContent) && !l.closest('.v-input--radio-group')) return spaceNorm(l.textContent);
+      if (child.classList?.contains('v-input--radio-group')) continue;
+      if (child.querySelectorAll('.v-input').length > 0) continue;
+      const t = spaceNorm(child.textContent);
+      if (t && t.length >= 4 && t.length < 350) return t;
     }
   }
   return '';
@@ -577,34 +572,53 @@ function findFieldInContainer(container, labelRegexList){
     if (!label) continue;
     const n = norm(label);
     if (regs.some(r=>r.test(n)||r.test(label))){
-      const input = wrap.querySelector('input:not([type="hidden"]):not([type="radio"]):not([type="checkbox"]), textarea');
-      if (!input) continue;
-      return { wrap, input, label, isSelect: wrap.classList.contains('v-select')||wrap.classList.contains('v-autocomplete') };
+      const input = wrap.querySelector('input:not([type="hidden"]):not([type="radio"]):not([type="checkbox"]), textarea, select');
+      if (!input && !wrap.classList.contains('v-select') && !wrap.classList.contains('v-autocomplete')) continue;
+      return { wrap, input, label, isSelect: wrap.classList.contains('v-select')||wrap.classList.contains('v-autocomplete')||wrap.querySelector('select') };
     }
   }
   return null;
 }
 
-/* ⭐ SELECT WITH LOOSE MATCHING */
+/* ⭐ SELECT WITH NATIVE + VUETIFY + LOOSE MATCHING */
 async function selectVuetifyOptionByWrap(wrapOrInput, optionText){
   if (!wrapOrInput || !optionText) return false;
   const wrap = wrapOrInput.closest?.('.v-input') || wrapOrInput.wrap || wrapOrInput;
   const tn = norm(optionText);
   const tnLoose = looseNorm(optionText);
-  const vm = wrap.__vue__;
 
+  // Native <select> support
+  const nativeSel = wrap.querySelector('select');
+  if (nativeSel && nativeSel.options.length){
+    const opts = [...nativeSel.options];
+    let found = opts.find(o => norm(o.textContent) === tn);
+    if (!found) found = opts.find(o => {
+      const t = norm(o.textContent);
+      return t && (t.includes(tn) || tn.includes(t));
+    });
+    if (!found) found = opts.find(o => {
+      const t = looseNorm(o.textContent);
+      return t && (t === tnLoose || t.includes(tnLoose) || tnLoose.includes(t));
+    });
+    if (found){
+      nativeSel.value = found.value;
+      nativeSel.selectedIndex = found.index;
+      nativeSel.dispatchEvent(new Event('input',{bubbles:true,composed:true}));
+      nativeSel.dispatchEvent(new Event('change',{bubbles:true,composed:true}));
+      return true;
+    }
+  }
+
+  const vm = wrap.__vue__;
   const tryMatchInItems = (items) => {
     if (!Array.isArray(items) || !items.length) return null;
     const itText = it => typeof it==='object' ? (it.text||it.title||it.name||it.bn_name||it.en_name||it.value||'') : String(it);
     const itVal = it => typeof it==='object' ? (it.id!==undefined?it.id:(it.value!==undefined?it.value:it)) : it;
-    // 1. exact
     let m = items.find(it => norm(itText(it)) === tn);
-    // 2. partial (both directions)
     if (!m) m = items.find(it => {
       const t = norm(itText(it));
       return t && (t.includes(tn) || tn.includes(t));
     });
-    // 3. loose (remove ো/ৌ/a-kar etc)
     if (!m) m = items.find(it => {
       const t = looseNorm(itText(it));
       return t && (t === tnLoose || t.includes(tnLoose) || tnLoose.includes(t));
@@ -622,20 +636,20 @@ async function selectVuetifyOptionByWrap(wrapOrInput, optionText){
       try{
         if (typeof vm.setValue==='function') vm.setValue(matched.val);
         vm.internalValue = matched.val;
+        vm.lazyValue = matched.val;
         vm.$emit('input', matched.val);
         vm.$emit('change', matched.val);
         if (wasDis) vm.disabled = true;
         return true;
       }catch{}
     }
-    dlog('select miss:', optionText, '| avail:', items.slice(0,10).map(it=>typeof it==='object'?(it.text||it.name||it.value||''):it).join(' / '));
+    dlog('select miss:', optionText, '| avail:', Array.isArray(items)?items.slice(0,10).map(it=>typeof it==='object'?(it.text||it.name||it.value||''):it).join(' / '):'none');
     if (wasDis) try{ vm.disabled = true; }catch{}
   }
 
-  // DOM fallback
   const activator = wrap.querySelector("[role='button'],[role='combobox'],.v-input__slot") || wrap.querySelector('input') || wrap;
   activator.click();
-  await sleep(250);
+  await sleep(300);
   const menuId = activator.getAttribute?.('aria-owns');
   const menu = menuId ? document.getElementById(menuId) : null;
   const menuItems = [
@@ -667,25 +681,18 @@ async function setFieldByLabel(container, labelRegexList, value){
   return false;
 }
 
-/* ⭐ BETTER RADIO FINDER */
 function findRadioGroupByKeyword(container, keywordRegex){
   if (!container) return null;
   const groups = [...container.querySelectorAll('.v-input--radio-group')];
   for (const g of groups){
     let questionText = '';
     questionText += ' ' + (g.innerText || '');
-    // Previous siblings walk
     let prev = g.previousElementSibling;
     for (let i=0;i<5 && prev;i++, prev=prev.previousElementSibling){
       if (prev.classList?.contains('v-input--radio-group')) break;
       const text = spaceNorm(prev.textContent);
-      if (text && text.length > 5 && text.length < 300){
-        questionText += ' ' + text;
-      }
-      const l = prev.querySelector?.(':scope > label, label, .v-label');
-      if (l && l.textContent.trim().length > 2){ questionText += ' ' + l.textContent; }
+      if (text && text.length > 5 && text.length < 300) questionText += ' ' + text;
     }
-    // Parent chain
     let p = g.parentElement;
     for (let d=0;d<3 && p && questionText.trim().length < 10;d++,p=p.parentElement){
       let pp = p.previousElementSibling;
@@ -695,7 +702,6 @@ function findRadioGroupByKeyword(container, keywordRegex){
         if (text && text.length > 5 && text.length < 300) questionText += ' ' + text;
       }
     }
-    // Col-level
     const col = g.closest('.col,[class*="col-"]');
     if (col){
       for (const child of col.children){
@@ -710,55 +716,43 @@ function findRadioGroupByKeyword(container, keywordRegex){
   return null;
 }
 
-/* ⭐ RADIO LABEL FINDER (label sibling, for-attr, aria-label) */
 function getRadioLabel(r){
   if (!r) return '';
-  // 1. wrapping label
   let lbl = r.closest('label');
   if (lbl && spaceNorm(lbl.textContent)) return lbl.textContent;
-  // 2. for=id
   if (r.id){
     try {
       const forLbl = document.querySelector(`label[for="${CSS.escape(r.id)}"]`);
       if (forLbl && spaceNorm(forLbl.textContent)) return forLbl.textContent;
     } catch {}
   }
-  // 3. aria-label
   if (r.getAttribute && r.getAttribute('aria-label')) return r.getAttribute('aria-label');
-  // 4. next sibling label
   let sib = r.nextElementSibling;
   for (let i = 0; i < 4 && sib; i++, sib = sib.nextElementSibling){
-    if (sib.tagName === 'LABEL') return sib.textContent;
-    if (sib.classList?.contains('v-label')) return sib.textContent;
+    if (sib.tagName === 'LABEL' || sib.classList?.contains('v-label')) return sib.textContent;
     const innerL = sib.querySelector?.('label, .v-label');
     if (innerL && spaceNorm(innerL.textContent)) return innerL.textContent;
   }
-  // 5. parent's other children
   const parent = r.parentElement;
   if (parent){
     for (const child of parent.children){
       if (child === r) continue;
-      if (child.tagName === 'LABEL') return child.textContent;
-      if (child.classList?.contains('v-label')) return child.textContent;
+      if (child.tagName === 'LABEL' || child.classList?.contains('v-label')) return child.textContent;
     }
   }
-  // 6. wrapper's label
   const wrapper = r.closest('.v-radio, .v-input--selection-controls__input, .v-input--radio-group__input');
   if (wrapper){
     const l = wrapper.querySelector('label, .v-label');
     if (l && spaceNorm(l.textContent)) return l.textContent;
-    // fallback: wrapper's text minus input
     const wrapperText = spaceNorm(wrapper.textContent);
     if (wrapperText && wrapperText.length < 40) return wrapperText;
   }
   return '';
 }
 
-/* ⭐ RADIO CLICK TRIGGER (multiple ways) */
 function triggerRadioClick(radio){
   if (!radio) return;
   if (radio.checked) return;
-  // Try wrapper clicks first (Vuetify often needs this)
   const wrappers = [
     radio.closest('.v-radio'),
     radio.closest('.v-input--selection-controls__input'),
@@ -770,9 +764,7 @@ function triggerRadioClick(radio){
       if (radio.checked) return;
     } catch {}
   }
-  // Direct click
   try { radio.click(); } catch {}
-  // Dispatch events
   try {
     radio.dispatchEvent(new Event('change', {bubbles: true}));
     radio.dispatchEvent(new Event('input', {bubbles: true}));
@@ -908,7 +900,94 @@ async function fillStep4(){
   return n;
 }
 
-/* ⭐ MFS WITH VARIANTS */
+/* ⭐ DEDICATED MFS 6TH OPTION SELECTOR */
+async function selectMfsNoAccount(root){
+  const allInputs = [...new Set([
+    ...(root ? root.querySelectorAll('.v-input') : []),
+    ...document.querySelectorAll('.v-input')
+  ])];
+  let mfsWrap = null;
+  for (const w of allInputs){
+    if (w.classList.contains('v-input--radio-group')) continue;
+    const vm = w.__vue__;
+    const items = vm ? (vm.items || (vm.$props && vm.$props.items) || []) : [];
+    const itemsText = Array.isArray(items)
+      ? items.map(it => typeof it==='object' ? (it.text||it.title||it.name||it.value||'') : String(it)).join(' ')
+      : '';
+    const lbl = getLabelOfWrap(w);
+    const normLbl = norm(lbl);
+    if (/বিকাশ|নগদ|রকেট|ব্যাংকিং|হিসাবনম্বর/.test(itemsText) ||
+        /ব্যাংকিং|মোবাইলব্যাংকিং|হিসাবনম্বরআছেকি|এমএফএস|mfs/i.test(normLbl)){
+      mfsWrap = w;
+      break;
+    }
+  }
+  if (!mfsWrap){ dlog('MFS: wrap not found'); return false; }
+
+  // 1. Native select
+  const nativeSel = mfsWrap.querySelector('select');
+  if (nativeSel && nativeSel.options.length){
+    let idx = -1;
+    for (let i=0;i<nativeSel.options.length;i++){
+      const t = norm(nativeSel.options[i].textContent);
+      if (/খোলানেই|হিসাবনেই|কোননেই|নেই/.test(t)){ idx = i; break; }
+    }
+    if (idx === -1 && nativeSel.options.length >= 6) idx = 5;
+    if (idx === -1) idx = nativeSel.options.length - 1;
+    nativeSel.selectedIndex = idx;
+    nativeSel.dispatchEvent(new Event('input',{bubbles:true,composed:true}));
+    nativeSel.dispatchEvent(new Event('change',{bubbles:true,composed:true}));
+    dlog('MFS native select idx:', idx);
+    return true;
+  }
+
+  // 2. Vuetify vm items
+  const vm = mfsWrap.__vue__;
+  if (vm){
+    const items = vm.items || (vm.$props && vm.$props.items) || vm.listData || [];
+    if (Array.isArray(items) && items.length){
+      const itText = it => typeof it==='object' ? (it.text||it.title||it.name||it.bn_name||it.en_name||it.value||'') : String(it);
+      const itVal = it => typeof it==='object' ? (it.id!==undefined?it.id:(it.value!==undefined?it.value:it)) : it;
+      let match = items.find(it => /খোলানেই|হিসাবনেই|কোননেই|কোনোহিসাব/.test(norm(itText(it))));
+      if (!match && items.length >= 6) match = items[5]; // 6th option!
+      if (!match) match = items[items.length - 1];
+      if (match){
+        const val = itVal(match);
+        try{
+          vm.disabled = false;
+          if (typeof vm.setValue === 'function') vm.setValue(val);
+          vm.internalValue = val;
+          vm.lazyValue = val;
+          vm.$emit('input', val);
+          vm.$emit('change', val);
+          dlog('MFS vm set:', itText(match));
+          return true;
+        }catch{}
+      }
+    }
+  }
+
+  // 3. DOM menu click
+  const activator = mfsWrap.querySelector('.v-input__slot, [role="button"], [role="combobox"]') || mfsWrap;
+  activator.click();
+  await sleep(350);
+  const menuItems = [
+    ...document.querySelectorAll('.v-menu__content.menuable__content__active .v-list-item, .v-menu__content .v-list-item')
+  ].filter(i => i.getClientRects().length > 0);
+  if (menuItems.length){
+    let target = menuItems.find(i => /খোলানেই|হিসাবনেই|কোননেই/.test(norm(i.textContent)));
+    if (!target && menuItems.length >= 6) target = menuItems[5]; // 6th item
+    if (!target) target = menuItems[menuItems.length - 1];
+    if (target){
+      target.click();
+      await sleep(200);
+      dlog('MFS DOM clicked:', target.textContent.trim());
+      return true;
+    }
+  }
+  return false;
+}
+
 async function fillStep5(){
   const root = getActiveFormRoot(); let n = 0; const tried = [];
   const comp = getCompleteMemberIndices();
@@ -928,31 +1007,9 @@ async function fillStep5(){
     await sleep(140);
   }
 
-  // ⭐ MFS with multiple variants
-  const mfsLabelRe = [/মোবাইলব্যাংকিং|মোবাইল ব্যাংকিং|এমএফএস|mfs/i];
-  const mfsVariants = [
-    state.step5.mfs,
-    'কোন হিসাব খোলা নেই',
-    'কোনো হিসাব খোলা নেই',
-    'কোন হিসাব নেই',
-    'কোনো হিসাব নেই',
-    'মোবাইল ব্যাংকিং হিসাব নেই',
-    'হিসাব নেই',
-    'নেই'
-  ];
-  let mfsOk = false;
-  for (const opt of mfsVariants){
-    if (await setFieldByLabel(root, mfsLabelRe, opt)){ mfsOk = true; break; }
-    await sleep(80);
-  }
-  if (!mfsOk){
-    for (const opt of mfsVariants){
-      if (await setFieldByLabel(document.body, mfsLabelRe, opt)){ mfsOk = true; break; }
-      await sleep(80);
-    }
-  }
+  const mfsOk = await selectMfsNoAccount(root);
   if (mfsOk) n++;
-  tried.push('MFS:' + (mfsOk ? 'OK' : 'MISS'));
+  tried.push('MFS:' + (mfsOk ? 'OK(6th)' : 'MISS'));
 
   dlog('step5:', tried.join(' | '));
   if (n===0) state.failedSteps[5] = 'ফিল্ড মেলেনি ['+tried.join(',')+']';
@@ -981,7 +1038,9 @@ async function fillStep7(){
   const m1Age = calcAge(m1.dob);
 
   const spouseIdx = getSpouseIdx();
-  const spouseEdu = spouseIdx ? mapEduForStep7(state.members[spouseIdx].education) : 'স্বামী নেই';
+  const spouseEdu = spouseIdx
+    ? mapEduForStep7(state.members[spouseIdx].education)
+    : 'স্বামী নেই/ প্রযোজ্য নয়';
   const headEdu = mapEduForStep7(m1.education);
 
   const pairs = [
@@ -991,8 +1050,8 @@ async function fillStep7(){
     [/খানারসদস্যসংখ্যা/, en2bn(totalM), 'সদস্যসংখ্যা'],
     [/খানারশিশুসংখ্যা/, en2bn(childM), 'শিশুসংখ্যা'],
     [/খানারপ্রধানেরবয়স/, m1Age!==null ? en2bn(m1Age) : '', 'প্রধানেরবয়স'],
-    [/খানাপ্রধানেরশিক্ষা/, headEdu, 'প্রধানশিক্ষা'],
-    [/স্বামীরশিক্ষা/, spouseEdu, 'স্বামীশিক্ষা'],
+    [/খানাপ্রধানের.*শিক্ষা|আবেদনকারীর.*শিক্ষা|প্রধানের.*শিক্ষা|খানাপ্রধান.*শিক্ষা|^সর্বোচ্চশিক্ষা$/, headEdu, 'প্রধানশিক্ষা'],
+    [/স্বামীর.*শিক্ষা|স্বামী.*শিক্ষা/, spouseEdu, 'স্বামীশিক্ষা'],
     [/পৃথকরান্নাঘর/, s7.separateKitchen, 'রান্নাঘর'],
     [/পৃথকখাবারঘর|পৃথককক্ষ/, s7.separateRoom, 'খাবারঘর'],
     [/প্রধানঘরেরছাদ/, s7.roof, 'ছাদ'],
@@ -1010,7 +1069,7 @@ async function fillStep7(){
   ];
   for (const [re, val, key] of pairs){
     if (await trySetField(root, [re], val, key, tried)) n++;
-    await sleep(120);
+    await sleep(130);
   }
 
   if (clickCheckboxByLabel(root, /^মাটি$/)) n++;
@@ -1067,7 +1126,6 @@ function getPortalMemberBlocks(){
   return blocks.filter((b,i,a)=>a.indexOf(b)===i);
 }
 
-/* ⭐ STEP 8 — improved student + 4 radios */
 async function fillOnePortalMemberCard(card, idx){
   const m = state.members[idx]; if (!m) return 0;
   let n = 0;
@@ -1083,7 +1141,12 @@ async function fillOnePortalMemberCard(card, idx){
 
   if (await setFieldByLabel(card, [/খানাপ্রধানেরসাথেসম্পর্ক|^সম্পর্ক$/], m.relation)) n++;
   if (await setFieldByLabel(card, [/^লিঙ্গ/], m.gender)) n++;
-  if (await setFieldByLabel(card, [/বৈবাহিকঅবস্থা/], m.marital)) n++;
+
+  // ⭐ Marital status rule for Step 8
+  const isSpouse = idx > 1 && /স্বামী|স্ত্রী/.test(m.relation || '');
+  const maritalVal = (idx === 1 || isSpouse) ? (m.marital || 'বিবাহিত') : 'অবিবাহিত';
+  if (await setFieldByLabel(card, [/বৈবাহিকঅবস্থা/], maritalVal)) n++;
+
   if (await setFieldByLabel(card, [/^ধর্ম/], m.religion||'ইসলাম')) n++;
   if (await setFieldByLabel(card, [/পড়তেলিখতেপারেন|পড়তেলিখতে/], m.literacy)) n++;
   if (await setFieldByLabel(card, [/শিক্ষাগতযোগ্যতা/], m.education)) n++;
@@ -1096,13 +1159,11 @@ async function fillOnePortalMemberCard(card, idx){
 
   if (setRadioGroupByKeyword(card, /পরিচয়পত্রেরধরন|পরিচয়পত্রেরধরন/, m.idType==='2'?/জন্ম/:/জাতীয়|এনআইডি/)) n++;
 
-  // ⭐ Student radio — broadened keywords + Yes/No
   const isStu = m.isStudent === 'হ্যাঁ';
   const stuKeywords = /বর্তমানেশিক্ষার্থী|শিক্ষার্থী|শিক্ষাপ্রতিষ্ঠানে|অধ্যয়নরত|অধ্যয়ন/i;
   const stuOptRe = isStu ? /হ্যাঁ|হ্যা|yes|true/i : /^না$|না|no|false/i;
   if (setRadioGroupByKeyword(card, stuKeywords, stuOptRe)) n++;
 
-  // ⭐ 4 radios — case-insensitive, multiple click paths
   if (setRadioGroupByKeyword(card, /সরকারিচাকুরিজীবী|mpo/i, /না/)) n++;
   if (setRadioGroupByKeyword(card, /সদস্যপ্রতিবন্ধী|প্রতিবন্ধীকিনা|প্রতিবন্ধী/i, /না/)) n++;
   if (setRadioGroupByKeyword(card, /সামাজিকনিরাপত্তা|সামাজিক নিরাপত্তা/i, /না/)) n++;
@@ -1166,10 +1227,11 @@ function paintShell(){
   sr.innerHTML = `
   <style>
     :host{all:initial;font-family:"Hind Siliguri","Noto Sans Bengali",system-ui,sans-serif}
-    .wrap{position:fixed;right:8px;top:8px;width:480px;max-width:calc(100vw - 16px);max-height:75vh;display:flex;flex-direction:column;pointer-events:auto;transform:scale(${state.scale/100});transform-origin:top right;color:${th.ink};background:${th.bg};backdrop-filter:blur(22px) saturate(180%);-webkit-backdrop-filter:blur(22px) saturate(180%);border:1.5px solid ${th.border};border-radius:24px;box-shadow:0 24px 64px rgba(0,0,0,0.45),inset 0 1px 0 rgba(255,255,255,0.5),${th.glow};overflow:hidden;transition:transform .15s ease}
-    .hdr{display:flex;align-items:center;justify-content:space-between;gap:6px;padding:10px 12px;background:linear-gradient(135deg,rgba(255,255,255,.22),rgba(255,255,255,.08));border-bottom:1px solid ${th.border};user-select:none;backdrop-filter:blur(10px);position:relative}
+    .wrap{position:fixed;right:8px;top:8px;width:480px;max-width:calc(100vw - 16px);max-height:75vh;display:flex;flex-direction:column;pointer-events:auto;transform:scale(${state.scale/100});transform-origin:top right;color:${th.ink};background:${th.bg};backdrop-filter:blur(22px) saturate(180%);-webkit-backdrop-filter:blur(22px) saturate(180%);border:1.5px solid ${th.border};border-radius:24px;box-shadow:0 24px 64px rgba(0,0,0,0.45),inset 0 1px 0 rgba(255,255,255,0.5),${th.glow};overflow:hidden;transition:transform .15s ease;z-index:2147483647}
+    .hdr{display:flex;align-items:center;justify-content:space-between;gap:6px;padding:10px 12px;background:linear-gradient(135deg,rgba(255,255,255,.22),rgba(255,255,255,.08));border-bottom:1px solid ${th.border};user-select:none;backdrop-filter:blur(10px);position:relative;cursor:grab;touch-action:none}
+    .hdr:active{cursor:grabbing}
     .hdr::before{content:'';position:absolute;inset:0;background:radial-gradient(circle at 20% 30%,rgba(255,255,255,.16),transparent 60%);pointer-events:none}
-    .brand{display:flex;align-items:center;gap:6px;flex-shrink:0;position:relative;z-index:1}
+    .brand{display:flex;align-items:center;gap:6px;flex-shrink:0;position:relative;z-index:1;pointer-events:none}
     .brand .logo{width:30px;height:30px;border-radius:50%;background:${th.accent};display:flex;align-items:center;justify-content:center;font-weight:900;font-size:13px;box-shadow:0 4px 14px rgba(0,0,0,.35);animation:logoPulse 2.5s ease-in-out infinite}
     @keyframes logoPulse{0%,100%{transform:scale(1)}50%{transform:scale(1.06)}}
     .brand .name{font-weight:900;font-size:13px;letter-spacing:.4px}
@@ -1184,7 +1246,6 @@ function paintShell(){
     .ibtn.close-all{background:rgba(220,38,38,.45);border-color:#ef4444}
     .ibtn.close-all:hover{background:#dc2626}
     .ibtn.reset{border-color:#f59e0b;background:rgba(245,158,11,.32)}
-    .ibtn.move{border-color:#8b5cf6;background:rgba(139,92,246,.32)}
     .ibtn.hist{border-color:#06b6d4;background:rgba(6,182,212,.32)}
     .toolstrip{display:flex;gap:4px;align-items:center;justify-content:center;padding:7px 10px;background:rgba(0,0,0,.22);border-bottom:1px solid ${th.border};flex-wrap:wrap;position:relative;z-index:2}
     .themeSel{border:1.5px solid rgba(255,255,255,.45);background:rgba(0,0,0,.32);color:#fff;border-radius:999px;padding:4px 7px;font-size:10.5px;font-weight:700;max-width:78px;cursor:pointer}
@@ -1255,7 +1316,6 @@ function paintShell(){
     .diag button{border:0;border-radius:8px;padding:6px 10px;font-weight:700;cursor:pointer;margin-bottom:6px;background:#059669;color:#fff}
     .miniDock{position:fixed;right:14px;bottom:14px;display:none;align-items:center;gap:8px;padding:8px 14px;border-radius:999px;background:${th.accent};color:#fff;font-weight:800;font-size:12px;box-shadow:0 10px 24px rgba(0,0,0,.4);cursor:pointer;pointer-events:auto;border:1.5px solid #fff;z-index:2147483646}
     .miniDock.show{display:flex}
-    /* History modal */
     .history-modal{position:absolute;inset:0;background:rgba(0,0,0,0.95);z-index:40;border-radius:24px;display:flex;flex-direction:column;color:#fff;padding:0}
     .history-header{display:flex;justify-content:space-between;align-items:center;padding:12px 16px;background:rgba(255,255,255,.10);border-bottom:1px solid rgba(255,255,255,.20);gap:8px;flex-wrap:wrap}
     .history-header h3{margin:0;font-size:15px;font-weight:900}
@@ -1275,7 +1335,6 @@ function paintShell(){
       <button class="dash-btn" id="dashBtn">📊 ড্যাশবোর্ড ${state.dashboardOpen?'▾':'▸'}</button>
       <div class="hdr-right">
         <button class="ibtn hist" id="histBtn" title="অটোফিল হিস্ট্রি">📜</button>
-        <button class="ibtn move" id="moveBtn" title="পজিশন পরিবর্তন">⤢</button>
         <button class="ibtn reset" id="resetBtn" title="সম্পূর্ণ রিসেট">🔄</button>
         <button class="ibtn" id="closeBtn" title="মিনিমাইজ">✖</button>
         <button class="ibtn close-all" id="closeAllBtn" title="সম্পূর্ণ বন্ধ">⏹</button>
@@ -1296,9 +1355,65 @@ function paintShell(){
   </div>
   <div class="miniDock" id="miniDock"><span>A</span><span>AL MUHID</span><span id="dockStep" style="background:rgba(255,255,255,.25);padding:1px 8px;border-radius:999px;">১</span></div>`;
   bindChrome();
-  applyPosition(state.posIndex || 0);
+  restorePos();
+  setupHeaderDrag();
   renderStrip();
   renderBody();
+}
+
+function restorePos(){
+  const wrap = $('wrap');
+  if (!wrap) return;
+  if (state.pos && state.pos.x !== null && state.pos.y !== null){
+    const w = wrap.offsetWidth || 480;
+    const h = wrap.offsetHeight || 500;
+    const x = Math.max(4, Math.min(window.innerWidth - w - 4, state.pos.x));
+    const y = Math.max(4, Math.min(window.innerHeight - h - 4, state.pos.y));
+    wrap.style.left = x + 'px';
+    wrap.style.top = y + 'px';
+    wrap.style.right = 'auto';
+    wrap.style.bottom = 'auto';
+  }
+}
+
+/* ⭐ HEADER DRAG (clamped inside viewport, never buried) */
+function setupHeaderDrag(){
+  const wrap = $('wrap');
+  const hdr = $('hdr');
+  if (!wrap || !hdr) return;
+  let drag = null;
+
+  hdr.addEventListener('pointerdown', (e) => {
+    if (e.target.closest('button, select, input, .dash-btn, .ibtn')) return;
+    const r = wrap.getBoundingClientRect();
+    drag = { offX: e.clientX - r.left, offY: e.clientY - r.top, moved: false };
+    try { hdr.setPointerCapture(e.pointerId); } catch {}
+  });
+
+  hdr.addEventListener('pointermove', (e) => {
+    if (!drag) return;
+    drag.moved = true;
+    const w = wrap.offsetWidth;
+    const h = wrap.offsetHeight;
+    const margin = 6;
+    const maxX = Math.max(margin, window.innerWidth - w - margin);
+    const maxY = Math.max(margin, window.innerHeight - h - margin);
+    const x = Math.max(margin, Math.min(maxX, e.clientX - drag.offX));
+    const y = Math.max(margin, Math.min(maxY, e.clientY - drag.offY));
+    wrap.style.left = x + 'px';
+    wrap.style.top = y + 'px';
+    wrap.style.right = 'auto';
+    wrap.style.bottom = 'auto';
+    state.pos = {x, y};
+  });
+
+  const endDrag = () => {
+    if (!drag) return;
+    if (drag.moved) save();
+    drag = null;
+  };
+  hdr.addEventListener('pointerup', endDrag);
+  hdr.addEventListener('pointercancel', endDrag);
 }
 
 function bindChrome(){
@@ -1323,15 +1438,6 @@ function bindChrome(){
   $('zoomOut').onclick = ()=>{ state.scale=Math.max(70, state.scale-10); save(); $('wrap').style.transform=`scale(${state.scale/100})`; };
 
   $('histBtn').onclick = showHistory;
-
-  $('moveBtn').onclick = ()=>{
-    state.posIndex = ((state.posIndex || 0) + 1) % 4;
-    save();
-    applyPosition(state.posIndex);
-    const names = ['টপ-রাইট','টপ-লেফট','বটম-লেফট','বটম-রাইট'];
-    $('st').textContent = 'পজিশন: ' + names[state.posIndex];
-  };
-
   $('resetBtn').onclick = fullReset;
 
   $('closeBtn').onclick = ()=>{
@@ -1384,14 +1490,13 @@ function showDiagnostic(){
     'portalBlocks: '+getPortalMemberBlocks().length,
     'hasStudent: '+hasAnyStudent(),
     'historyCount: '+(state.history||[]).length,
-    'posIndex: '+(state.posIndex||0),
     'failedSteps: '+JSON.stringify(state.failedSteps),
     'dashboardOpen: '+state.dashboardOpen,
     'minimized: '+state.minimized,
     'expandedMember: '+state.expandedMember,
     '',
     '--- Members ---',
-    ...[1,2,3,4,5].map(i=>`#${i}: complete=${isMemberComplete(i)} age=${calcAge(state.members[i]?.dob)} idType=${state.members[i]?.idType} rel=${state.members[i]?.relation} gender=${state.members[i]?.gender} student=${state.members[i]?.isStudent} rule=${state.members[i]?.ruleTag||'-'}`),
+    ...[1,2,3,4,5].map(i=>`#${i}: complete=${isMemberComplete(i)} age=${calcAge(state.members[i]?.dob)} idType=${state.members[i]?.idType} rel=${state.members[i]?.relation} gender=${state.members[i]?.gender} marital=${state.members[i]?.marital} student=${state.members[i]?.isStudent} rule=${state.members[i]?.ruleTag||'-'}`),
     '',
     '--- Logs (last 80) ---',
     ...logBuf.slice(-80)
@@ -1678,7 +1783,6 @@ async function autoSyncAll(){
     save(); renderStrip();
     await sleep(280);
   }
-  // ⭐ Save history on success
   if (total > 0) saveHistory();
   paintShell();
   const firstFail = Object.keys(state.failedSteps)[0];

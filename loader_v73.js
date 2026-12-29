@@ -18,140 +18,6 @@ const norm = s => String(s || '').normalize('NFC')
 const spaceNorm = s => String(s || '').replace(/\s+/g, ' ').trim();
 const escapeHtml = s => String(s || '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 
-/* ---------- মডেল ডিসকভারি + ফলব্যাক ---------- */
-let _modelsCache = null;
-async function discoverModels(apiKey){
-  if (_modelsCache) return _modelsCache;
-  try{
-    const res = await fetch('https://generativelanguage.googleapis.com/v1beta/models', {
-      headers: { 'x-goog-api-key': apiKey }
-    });
-    if (!res.ok) throw new Error('ListModels HTTP ' + res.status);
-    const data = await res.json();
-    const usable = (data.models || [])
-      .filter(m => (m.supportedGenerationMethods || []).includes('generateContent'))
-      .map(m => m.name.replace(/^models\//, ''));
-    // অগ্রাধিকার: flash → pro → অন্য কিছু
-    const priority = ['gemini-2.5-flash','gemini-3-flash-preview','gemini-2.0-flash','gemini-flash-latest'];
-    usable.sort((a,b)=>{
-      const ia = priority.findIndex(p=>a.includes(p));
-      const ib = priority.findIndex(p=>b.includes(p));
-      return (ia===-1?999:ia) - (ib===-1?999:ib);
-    });
-    _modelsCache = usable;
-    dlog('Discovered models:', usable.slice(0,10).join(', '));
-    return usable;
-  }catch(e){
-    dlog('discoverModels err:', e.message);
-    _modelsCache = [];
-    return [];
-  }
-}
-
-async function callGeminiVision(base64){
-  const rawKey = String(state.geminiApiKey || '').replace(/[\u200b\u200c\u200d\s]/g, '').trim();
-  if (!rawKey) throw new Error('আগে API key সেভ করুন');
-  if (rawKey.length < 30) throw new Error('API key অসম্পূর্ণ — পুরো কী পেস্ট করুন');
-
-  // ১) ডিসকভার করা মডেল
-  const discovered = await discoverModels(rawKey);
-  // ২) ফলব্যাক তালিকা (ডিসকভারি ব্যর্থ হলে বা কোনোটি না মিললে)
-  const fallback = ['gemini-2.5-flash','gemini-3-flash-preview','gemini-2.0-flash','gemini-flash-latest'];
-  const tried = new Set();
-  const candidates = [...discovered, ...fallback].filter(m => !tried.has(m) && (tried.add(m), true));
-
-  if (!candidates.length) throw new Error('কোনো generateContent মডেল পাওয়া যায়নি');
-
-  let lastErr = null;
-  for (const model of candidates){
-    try{
-      dlog('Gemini try:', model);
-      const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
-        method:'POST',
-        headers:{
-          'Content-Type':'application/json',
-          'x-goog-api-key': rawKey
-        },
-        body: JSON.stringify({
-          contents:[{ parts:[{text:GEMINI_PROMPT},{inline_data:{mime_type:'image/jpeg',data:base64}}] }],
-          generationConfig:{temperature:0.2,maxOutputTokens:8192}
-        })
-      });
-      if (!res.ok){
-        const eb = await res.text().catch(()=> '');
-        let short = eb.slice(0,200);
-        try { const j = JSON.parse(eb); if (j.error?.message) short = j.error.message; } catch {}
-        // 404 হলে পরের মডেলে যাও
-        if (res.status === 404) { lastErr = new Error(`404 ${model}`); continue; }
-        throw new Error(`HTTP ${res.status}: ${short}`);
-      }
-      const data = await res.json();
-      const text = data?.candidates?.[0]?.content?.parts?.[0]?.text;
-      if (!text) throw new Error('AI থেকে খালি রেসপন্স');
-      dlog('Gemini OK with:', model);
-      return text;
-    }catch(e){
-      lastErr = e;
-      dlog('Gemini fail:', model, e.message);
-      // 404 ছাড়া অন্য এরর (যেমন key invalid) হলে সাথে সাথে থামো
-      if (!/404/.test(e.message)) throw e;
-    }
-  }
-  throw lastErr || new Error('সব মডেল ব্যর্থ');
-}
-
-/* ---------- বাকি সব কোড (v7.4 থেকে অপরিবর্তিত + UI ফিচার পুনরুদ্ধার) ---------- */
-const STEPS = [
-  {id:1,name:'যাচাইকরণ',noAutofill:false,tab:'0'},
-  {id:2,name:'ব্যক্তিগত তথ্য',noAutofill:false,tab:'1'},
-  {id:3,name:'ছবি ও সনাক্তকরণ',noAutofill:true,tab:'9'},
-  {id:4,name:'যোগাযোগের তথ্য',noAutofill:false,tab:'2'},
-  {id:5,name:'প্রোগ্রাম অনুযায়ী তথ্য',noAutofill:false,tab:'3'},
-  {id:6,name:'ব্যাংক/এমএফএস তথ্য',noAutofill:false,tab:'4'},
-  {id:7,name:'যোগ্যতার অন্যান্য তথ্য',noAutofill:false,tab:'5'},
-  {id:8,name:'পারিবারিক তথ্য',noAutofill:false,tab:'6'},
-  {id:9,name:'অর্থ ব্যবহার',noAutofill:false,tab:'10'},
-  {id:10,name:'অতিরিক্ত তথ্য',noAutofill:true,tab:'7'},
-  {id:11,name:'সম্মতি ও ঘোষণা',noAutofill:true,tab:'11'}
-];
-// ... (v7.4-এর বাকি সব কোড: MEMBER_COLORS, EDU_OPTS, emptyMember, DEFAULTS,
-//      mergeDeep, state init, parseOcrText, applyMemberRules, portal engine,
-//      step fillers, themes, shadow DOM UI সহ সব ফাংশন।)
-// শুধু নিচের UI অংশে Close বাটন, Clear বাটন, Prompt কপি, Member bar ফিরিয়ে আনা হয়েছে।
-
-// === UI: হেডারে Close বাটন + OCR বক্সে Clear বাটন ===
-// paintShell()-এর HTML-এ:
-//   <button class="ibtn" id="closeBtn">✕</button>  ← আগেই ছিল, নিশ্চিত করা হয়েছে
-// renderScanner()-এ:
-//   <button class="chip" id="clearOcrBtn">🧹 Clear</button>
-//   (OCR textarea-এর পাশে)
-// bindScannerEvents()-এ:
-//   const co = $('clearOcrBtn');
-//   if (co) co.onclick = () => { state.ocrRaw = ''; save(); renderBody(); $('st').textContent = 'OCR বক্স ক্লিয়ার'; };
-
-// বাকি সব কোড v7.4-এর মতোই।
-// （পূর্ণ কোড নিচে দেওয়া হলো）
-})();
-// AL_MUHID_PRO_MARKER
-(() => {
-'use strict';
-const HOST_ID = 'al-muhid-pro-host';
-if (document.getElementById(HOST_ID)) return;
-
-const VERSION = 'v7.4';
-const STORAGE_KEY = 'al_muhid_pro_v74';
-const OLD_KEY = 'al_muhid_pro_v73';
-
-const sleep = ms => new Promise(r => setTimeout(r, ms));
-const bn2en = s => String(s || '').replace(/[০-৯]/g, d => '০১২৩৪৫৬৭৮৯'.indexOf(d));
-const en2bn = n => String(n).replace(/\d/g, d => '০১২৩৪৫৬৭৮৯'[d]);
-const norm = s => String(s || '').normalize('NFC')
-  .replace(/[\u200b\u200c\u200d]/g, '')
-  .replace(/[০-৯]/g, d => '0123456789'['০১২৩৪৫৬৭৮৯'.indexOf(d)])
-  .replace(/[\s\-–—_:：|।,\(\)\/\.\*]+/g, '').toLowerCase();
-const spaceNorm = s => String(s || '').replace(/\s+/g, ' ').trim();
-const escapeHtml = s => String(s || '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-
 const STEPS = [
   {id:1,name:'যাচাইকরণ',noAutofill:false,tab:'0'},
   {id:2,name:'ব্যক্তিগত তথ্য',noAutofill:false,tab:'1'},
@@ -443,22 +309,53 @@ function compressImage(file){
   });
 }
 
-/* ⭐ v7.4: x-goog-api-key হেডার + AQ. কী সাপোর্ট */
+/* ⭐ v7.5: ডাইনামিক মডেল ডিসকভারি + 404 ফলব্যাক */
+let _modelsCache = null;
+async function discoverModels(apiKey){
+  if (_modelsCache) return _modelsCache;
+  try{
+    const res = await fetch('https://generativelanguage.googleapis.com/v1beta/models', {
+      headers: { 'x-goog-api-key': apiKey }
+    });
+    if (!res.ok) throw new Error('ListModels HTTP ' + res.status);
+    const data = await res.json();
+    const usable = (data.models || [])
+      .filter(m => (m.supportedGenerationMethods || []).includes('generateContent'))
+      .map(m => m.name.replace(/^models\//, ''));
+    const priority = ['gemini-2.5-flash','gemini-3-flash-preview','gemini-2.0-flash','gemini-flash-latest'];
+    usable.sort((a,b)=>{
+      const ia = priority.findIndex(p=>a.includes(p));
+      const ib = priority.findIndex(p=>b.includes(p));
+      return (ia===-1?999:ia) - (ib===-1?999:ib);
+    });
+    _modelsCache = usable;
+    dlog('Discovered models:', usable.slice(0,10).join(', '));
+    return usable;
+  }catch(e){
+    dlog('discoverModels err:', e.message);
+    _modelsCache = [];
+    return [];
+  }
+}
+
 async function callGeminiVision(base64){
   const rawKey = String(state.geminiApiKey || '').replace(/[\u200b\u200c\u200d\s]/g, '').trim();
   if (!rawKey) throw new Error('আগে API key সেভ করুন');
   if (rawKey.length < 30) throw new Error('API key অসম্পূর্ণ — পুরো কী পেস্ট করুন');
-  const models = ['gemini-2.0-flash','gemini-1.5-flash','gemini-1.5-pro'];
+
+  const discovered = await discoverModels(rawKey);
+  const fallback = ['gemini-2.5-flash','gemini-3-flash-preview','gemini-2.0-flash','gemini-flash-latest'];
+  const tried = new Set();
+  const candidates = [...discovered, ...fallback].filter(m => !tried.has(m) && (tried.add(m), true));
+  if (!candidates.length) throw new Error('কোনো generateContent মডেল পাওয়া যায়নি');
+
   let lastErr = null;
-  for (const model of models){
+  for (const model of candidates){
     try{
-      dlog('Gemini try:', model, '| key prefix:', rawKey.slice(0,6)+'...');
+      dlog('Gemini try:', model);
       const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
         method:'POST',
-        headers:{
-          'Content-Type':'application/json',
-          'x-goog-api-key': rawKey
-        },
+        headers:{ 'Content-Type':'application/json', 'x-goog-api-key': rawKey },
         body: JSON.stringify({
           contents:[{ parts:[{text:GEMINI_PROMPT},{inline_data:{mime_type:'image/jpeg',data:base64}}] }],
           generationConfig:{temperature:0.2,maxOutputTokens:8192}
@@ -468,13 +365,19 @@ async function callGeminiVision(base64){
         const eb = await res.text().catch(()=> '');
         let short = eb.slice(0,200);
         try { const j = JSON.parse(eb); if (j.error?.message) short = j.error.message; } catch {}
+        if (res.status === 404) { lastErr = new Error(`404 ${model}`); continue; }
         throw new Error(`HTTP ${res.status}: ${short}`);
       }
       const data = await res.json();
       const text = data?.candidates?.[0]?.content?.parts?.[0]?.text;
       if (!text) throw new Error('AI থেকে খালি রেসপন্স');
+      dlog('Gemini OK with:', model);
       return text;
-    }catch(e){ lastErr=e; dlog('Gemini fail:',model,e.message); if (model===models[models.length-1]) throw lastErr; }
+    }catch(e){
+      lastErr = e;
+      dlog('Gemini fail:', model, e.message);
+      if (!/404/.test(e.message)) throw e;
+    }
   }
   throw lastErr || new Error('সব মডেল ব্যর্থ');
 }
@@ -783,7 +686,6 @@ async function fillPortalStep9(){
   return n;
 }
 
-/* ===== STEP 8 (সদস্য ১ স্কিপ হবে না) ===== */
 function getPortalMemberBlocks(){
   const cards=[...document.querySelectorAll('.fm-member-card')]; if (cards.length>=1) return cards;
   const root=getActiveFormRoot();
@@ -1011,6 +913,7 @@ function showDiagnostic(){
     'portalBlocks: '+getPortalMemberBlocks().length,
     'failedSteps: '+JSON.stringify(state.failedSteps),
     'geminiKey: '+keyInfo,
+    'modelsCached: '+(_modelsCache ? _modelsCache.slice(0,5).join(', ') : '(not yet fetched)'),
     '', '--- Members ---',
     ...[1,2,3,4,5].map(i=>`#${i}: complete=${isMemberComplete(i)} age=${calcAge(state.members[i]?.dob)} rel=${state.members[i]?.relation} gender=${state.members[i]?.gender} marital=${state.members[i]?.marital} rule=${state.members[i]?.ruleTag||'-'}`),
     '', '--- Logs (last 80) ---', ...logBuf.slice(-80)
@@ -1111,13 +1014,13 @@ function bindScannerEvents(){
   const ki=$('geminiKeyInput'), sk=$('saveKeyBtn'), dk=$('deleteKeyBtn'), cb=$('cameraBtn'), gb=$('galleryBtn'), ci=$('cameraInput'), gi=$('galleryInput'), sb=$('scanBtn'), rb=$('refreshScanBtn'), db=$('deleteScanBtn'), cl=$('closeScanBtn');
   if (sk) sk.onclick=()=>{
     const clean = (ki.value||'').replace(/[\u200b\u200c\u200d\s]/g,'').trim();
-    state.geminiApiKey=clean; save();
+    state.geminiApiKey=clean; _modelsCache=null; save();
     const ks=$('keyStatus');
     if (ks) ks.textContent = clean ? `✅ সেভ (${clean.slice(0,4)}...${clean.slice(-4)} · ${clean.length})` : '⚠ খালি';
     $('st').textContent = clean ? 'API key সেভ হয়েছে' : 'API key খালি';
     if (ki) ki.value = clean;
   };
-  if (dk) dk.onclick=()=>{ state.geminiApiKey=''; save(); renderBody(); $('st').textContent='API key মুছে ফেলা হয়েছে'; };
+  if (dk) dk.onclick=()=>{ state.geminiApiKey=''; _modelsCache=null; save(); renderBody(); $('st').textContent='API key মুছে ফেলা হয়েছে'; };
   if (cb) cb.onclick=()=>ci&&ci.click();
   if (gb) gb.onclick=()=>gi&&gi.click();
   const handleFile=async file=>{
@@ -1167,7 +1070,7 @@ function renderDashboard(){
   let html=`<div class="card">`;
   if (s.noAutofill){ html+=`<div class="warn-banner">⚠ "${escapeHtml(s.name)}" ধাপে অটোফিল নিষিদ্ধ (লাল মার্ক)।</div><button class="bigbtn state-error" id="bigBtn">ব্লক! এই ধাপে অটোফিল হবে না</button>`; }
   else { html+=`<button class="bigbtn sync-btn" id="autoSyncAllBtn">🚀 অটো-সিংক (সব ধাপ ১→৯ অটোফিল)</button><button class="bigbtn" id="bigBtn">⚡ এই ধাপ (${escapeHtml(s.name)}) ফিল করুন</button>`; }
-  html+=`</div><div class="card"><div class="lbl">📱 ধাপ ২ — খানাপ্রধানের মোবাইল নম্বর</div><input id="wMobile" class="mobile-input" inputmode="tel" placeholder="01XXXXXXXXX" value="${escapeHtml(state.area.mobile||'')}"/></div><div class="card member-dashboard"><div class="between row"><span class="lbl">👥 সদস্য ড্যাশবোর্ড (${en2bn(getCompleteMemberIndices().length)}/${en2bn(5)} সম্পূর্ণ)</span><div class="row"><button class="chip" id="parseOcrBtn">OCR Apply</button><button class="chip" id="promptBtn">Prompt কপি</button></div></div><textarea id="ocrBox" placeholder="[MEMBER-1]...[/MEMBER-1] অথবা JSON পেস্ট করুন">${escapeHtml(state.ocrRaw||'')}</textarea>`;
+  html+=`</div><div class="card"><div class="lbl">📱 ধাপ ২ — খানাপ্রধানের মোবাইল নম্বর</div><input id="wMobile" class="mobile-input" inputmode="tel" placeholder="01XXXXXXXXX" value="${escapeHtml(state.area.mobile||'')}"/></div><div class="card member-dashboard"><div class="between row"><span class="lbl">👥 সদস্য ড্যাশবোর্ড (${en2bn(getCompleteMemberIndices().length)}/${en2bn(5)} সম্পূর্ণ)</span><div class="row"><button class="chip" id="parseOcrBtn">OCR Apply</button><button class="chip" id="promptBtn">Prompt কপি</button></div></div><textarea id="ocrBox" placeholder="[MEMBER-1]...[/MEMBER-1] অথবা JSON পেস্ট করুন">${escapeHtml(state.ocrRaw||'')}</textarea><div class="row"><button class="chip" id="clearOcrBtn">🧹 Clear</button></div>`;
   for (let i=1;i<=5;i++) html+=renderMemberCard(i);
   html+=`</div>`;
   body.innerHTML=html; bindDashboardEvents();
@@ -1180,6 +1083,7 @@ function bindDashboardEvents(){
   const wm=$('wMobile');
   if (wm){ wm.oninput=()=>{ state.area.mobile=wm.value.trim(); save(); }; wm.onchange=()=>{ state.area.mobile=wm.value.replace(/[^\d+]/g,''); save(); }; }
   const ob=$('ocrBox'); if (ob) ob.oninput=()=>{ state.ocrRaw=ob.value; save(); };
+  const co=$('clearOcrBtn'); if (co) co.onclick=()=>{ state.ocrRaw=''; save(); renderBody(); $('st').textContent='OCR বক্স ক্লিয়ার'; };
   if ($('parseOcrBtn')) $('parseOcrBtn').onclick=()=>{
     const list=parseOcrText(ob.value); if (!list.length){ $('st').textContent='কোনো সদস্য পাওয়া যায়নি'; return; }
     list.forEach((o,i)=>{ const k=Math.max(1,Math.min(5,o.memberIndex||i+1)); const merged=Object.assign({},state.members[k]); for (const [key,val] of Object.entries(o)) if (val!==''&&val!==undefined&&val!==null) merged[key]=val; state.members[k]=merged; applyMemberRules(k); state.applied[k]=isMemberComplete(k); });

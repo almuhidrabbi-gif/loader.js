@@ -691,7 +691,7 @@ async function fillStep8(targetIdx=0){
   save(); return total;
 }
 
-/* ================= THEMES & UI ================= */
+/* ================= THEMES ================= */
 const THEMES = {
   sage:{bg:'linear-gradient(155deg,rgba(220,247,232,.62),rgba(16,122,86,.48) 55%,rgba(11,36,28,.88))',accent:'linear-gradient(135deg,#0f8a57,#19b374)',ink:'#f4fff9',card:'rgba(255,255,255,.18)',border:'rgba(255,255,255,.36)',glow:'0 0 24px rgba(25,179,116,.35)'},
   sunset:{bg:'linear-gradient(155deg,rgba(255,112,82,.52),rgba(124,58,237,.45) 55%,rgba(20,24,42,.88))',accent:'linear-gradient(135deg,#ff7a59,#7c5cff)',ink:'#ffffff',card:'rgba(255,255,255,.16)',border:'rgba(255,255,255,.32)',glow:'0 0 24px rgba(124,92,255,.35)'},
@@ -704,6 +704,7 @@ const THEMES = {
 };
 const THEME_KEYS = Object.keys(THEMES);
 
+/* ================= SHADOW DOM ================= */
 const host = document.createElement('div');
 host.id = HOST_ID;
 host.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:2147483647;';
@@ -723,22 +724,21 @@ function paintShell(){
     .brand .name{font-weight:900;font-size:14px;letter-spacing:.3px}
     .brand .ver{font-size:9px;background:rgba(255,255,255,.24);padding:1px 6px;border-radius:999px;border:1px solid ${th.border};font-weight:700}
     .tools{display:flex;gap:3px;align-items:center;flex-wrap:wrap;justify-content:flex-end}
-    .ibtn{border:1px solid ${th.border};background:rgba(255,255,255,0.20);color:${th.ink};border-radius:10px;padding:5px 8px;font-size:12px;cursor:pointer;font-weight:700;min-width:30px;min-height:30px;display:inline-flex;align-items:center;justify-content:center;transition:transform .1s,background .15s;touch-action:manipulation;user-select:none}
+    .ibtn{border:1px solid ${th.border};background:rgba(255,255,255,0.20);color:${th.ink};border-radius:10px;padding:5px 8px;font-size:12px;cursor:pointer;font-weight:700;min-width:30px;min-height:30px;display:inline-flex;align-items:center;justify-content:center;touch-action:manipulation;user-select:none}
     .ibtn:active{transform:scale(.9);background:rgba(255,255,255,.35)}
     .ibtn.on{background:#fff;color:#0f291e;font-weight:800}
     .ibtn.scanner{background:linear-gradient(135deg,#f59e0b,#d97706);color:#fff;border-color:transparent;box-shadow:0 3px 10px rgba(245,158,11,.45)}
     .themeSel{border:1px solid ${th.border};background:rgba(0,0,0,.28);color:${th.ink};border-radius:10px;padding:4px 6px;font-size:10.5px;font-weight:700;max-width:72px;min-height:30px}
     .themeSel option{background:#1e293b;color:#fff}
-    .step-pill{display:flex;align-items:center;gap:8px;padding:7px 14px;margin:8px 12px 0;border-radius:999px;background:${th.accent};color:#fff;font-weight:800;font-size:12.5px;align-self:flex-start;box-shadow:0 4px 14px rgba(0,0,0,.25);position:relative;overflow:hidden;cursor:pointer;user-select:none;transition:transform .12s;touch-action:manipulation}
+    .step-pill{display:flex;align-items:center;gap:8px;padding:7px 14px;margin:8px 12px 0;border-radius:999px;background:${th.accent};color:#fff;font-weight:800;font-size:12.5px;align-self:flex-start;box-shadow:0 4px 14px rgba(0,0,0,.25);cursor:pointer;user-select:none;touch-action:manipulation}
     .step-pill:active{transform:scale(.96)}
-    .step-pill b{font-size:18px;line-height:1;background:rgba(255,255,255,0.30);padding:1px 8px;border-radius:999px;position:relative}
-    .step-pill .chev{font-size:11px;opacity:.85;margin-left:8px;position:relative}
+    .step-pill b{font-size:18px;line-height:1;background:rgba(255,255,255,0.30);padding:1px 8px;border-radius:999px}
+    .step-pill .chev{font-size:11px;opacity:.85;margin-left:8px}
     .strip{display:none;grid-template-columns:repeat(4,1fr);gap:4px;padding:7px 9px;background:rgba(0,0,0,0.22);border-bottom:1px solid ${th.border}}
     .strip.show{display:grid}
-    .sbtn{padding:7px 4px;border-radius:10px;border:1px solid ${th.border};background:rgba(255,255,255,0.14);color:${th.ink};font-weight:700;font-size:10.5px;cursor:pointer;text-align:center;line-height:1.2;position:relative;transition:all .18s;min-height:40px;touch-action:manipulation}
-    .sbtn:active{transform:scale(.94)}
+    .sbtn{padding:7px 4px;border-radius:10px;border:1px solid ${th.border};background:rgba(255,255,255,0.14);color:${th.ink};font-weight:700;font-size:10.5px;cursor:pointer;text-align:center;line-height:1.2;min-height:40px;touch-action:manipulation}
     .sbtn.no-autofill{border:2px solid #dc2626;background:rgba(220,38,38,0.26)}
-    .sbtn.active{background:${th.accent};color:#fff;border-color:#fff;transform:scale(1.04);box-shadow:0 4px 12px rgba(0,0,0,.25)}
+    .sbtn.active{background:${th.accent};color:#fff;border-color:#fff;transform:scale(1.04)}
     .sbtn.active.no-autofill{background:#dc2626;color:#fff;border-color:#fff}
     .sbtn.fail{border:2px solid #f59e0b;background:rgba(245,158,11,.45)}
     .sbtn.fail::after{content:'!';position:absolute;top:-5px;right:-4px;background:#ef4444;color:#fff;border-radius:50%;width:14px;height:14px;font-size:10px;line-height:14px;text-align:center;font-weight:900;border:1.5px solid #fff}
@@ -751,8 +751,7 @@ function paintShell(){
     .muted{opacity:.6;font-style:italic}
     .mobile-input{width:100%;border:1.5px solid ${th.border};border-radius:12px;background:rgba(0,0,0,.28);color:#fff;padding:11px 14px;font-size:15px;font-weight:700;letter-spacing:.5px;text-align:center;outline:none;font-family:inherit}
     .member-dashboard{background:linear-gradient(180deg,rgba(255,255,255,.14),rgba(255,255,255,.08));padding:11px}
-    .mcard{background:rgba(255,255,255,.14);border:1.5px solid ${th.border};border-radius:14px;overflow:hidden;transition:all .25s;box-shadow:0 3px 10px rgba(0,0,0,.10)}
-    .mcard.expanded{box-shadow:0 6px 18px rgba(0,0,0,.22)}
+    .mcard{background:rgba(255,255,255,.14);border:1.5px solid ${th.border};border-radius:14px;overflow:hidden;box-shadow:0 3px 10px rgba(0,0,0,.10)}
     .mcard-head{display:flex;align-items:center;gap:10px;padding:11px 12px;cursor:pointer;user-select:none;touch-action:manipulation;min-height:56px}
     .mcard-head:active{background:rgba(255,255,255,.10)}
     .mnum{width:40px;height:40px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:900;font-size:16px;color:#fff;flex-shrink:0;box-shadow:0 4px 12px rgba(0,0,0,.28)}
@@ -774,7 +773,7 @@ function paintShell(){
     .rulebox{border:1.5px dashed #fde68a;border-radius:12px;padding:9px;background:rgba(0,0,0,0.20);display:flex;flex-direction:column;gap:7px}
     .rulebox h4{margin:0;font-size:11.5px;color:#fde68a;font-weight:800}
     textarea{width:100%;min-height:60px;border-radius:10px;border:1px solid ${th.border};background:rgba(0,0,0,0.32);color:#fff;padding:9px;font-size:11.5px;font-family:monospace;resize:vertical;outline:none}
-    .bigbtn{width:100%;border:0;border-radius:12px;padding:13px 16px;background:#09090b;color:#fff;font-weight:800;font-size:14px;cursor:pointer;box-shadow:0 8px 20px rgba(0,0,0,0.28);transition:transform .1s;letter-spacing:.2px;font-family:inherit;min-height:48px;touch-action:manipulation;user-select:none}
+    .bigbtn{width:100%;border:0;border-radius:12px;padding:13px 16px;background:#09090b;color:#fff;font-weight:800;font-size:14px;cursor:pointer;box-shadow:0 8px 20px rgba(0,0,0,0.28);font-family:inherit;min-height:48px;touch-action:manipulation;user-select:none}
     .bigbtn:active{transform:scale(.97)}
     .bigbtn.state-success{background:linear-gradient(135deg,#059669,#10b981)}
     .bigbtn.state-error{background:linear-gradient(135deg,#dc2626,#ef4444)}
@@ -790,7 +789,7 @@ function paintShell(){
     .miniDock.show{display:flex}
     .scanner-card{background:linear-gradient(160deg,rgba(255,255,255,.18),rgba(255,255,255,.08));padding:14px}
     .key-input{width:100%;border:1.5px solid ${th.border};border-radius:10px;background:rgba(0,0,0,.32);color:#fff;padding:10px 12px;font-size:13px;font-family:monospace;outline:none;font-weight:600;min-height:44px}
-    .preview-box{border:2px dashed ${th.border};border-radius:16px;min-height:220px;max-height:340px;display:flex;align-items:center;justify-content:center;overflow:hidden;background:rgba(0,0,0,.25);position:relative}
+    .preview-box{border:2px dashed ${th.border};border-radius:16px;min-height:220px;max-height:340px;display:flex;align-items:center;justify-content:center;overflow:hidden;background:rgba(0,0,0,.25)}
     .preview-box.has-img{border-style:solid;border-color:#10b981;background:rgba(0,0,0,.35)}
     .preview-box img{max-width:100%;max-height:100%;object-fit:contain;border-radius:10px}
     .preview-placeholder{color:rgba(255,255,255,.55);font-size:12px;text-align:center;padding:24px;font-weight:600;line-height:1.6}
@@ -811,15 +810,15 @@ function paintShell(){
     <div class="hdr" id="drag">
       <div class="brand"><span class="logo">A</span><span class="name">AL MUHID</span><span class="ver">PRO ${VERSION}</span></div>
       <div class="tools">
-        <span class="ibtn" id="tm" title="Timer">00:00</span>
+        <span class="ibtn" id="tm">00:00</span>
         <select class="themeSel" id="themeSel">${THEME_KEYS.map(k=>`<option value="${k}" ${state.theme===k?'selected':''}>${k}</option>`).join('')}</select>
-        <button class="ibtn" id="zoomOut" title="ছোট">−</button>
-        <button class="ibtn" id="zoomIn" title="বড়">+</button>
-        <button class="ibtn scanner" id="scannerBtn" title="AI স্ক্যানার">📷</button>
-        <button class="ibtn ${state.autoSync?'on':''}" id="syncBtn" title="অটো-সিংক">🔄</button>
-        <button class="ibtn" id="diagBtn" title="Diagnostic">🔍</button>
-        <button class="ibtn" id="minBtn" title="Minimize">—</button>
-        <button class="ibtn" id="closeBtn" title="Close">✕</button>
+        <button class="ibtn" id="zoomOut">−</button>
+        <button class="ibtn" id="zoomIn">+</button>
+        <button class="ibtn scanner" id="scannerBtn">📷</button>
+        <button class="ibtn ${state.autoSync?'on':''}" id="syncBtn">🔄</button>
+        <button class="ibtn" id="diagBtn">🔍</button>
+        <button class="ibtn" id="minBtn">—</button>
+        <button class="ibtn" id="closeBtn">✕</button>
       </div>
     </div>
     <div class="step-pill" id="stepPill"><span id="stepName">যাচাইকরণ</span><b id="stepNum">১</b><span class="chev" id="stepChev">▾</span></div>
@@ -840,16 +839,16 @@ function bindChrome(){
   drag.onpointerdown=e=>{ if (e.target.closest('button,select')) return; const r=wrap.getBoundingClientRect(); d={x:e.clientX-r.left,y:e.clientY-r.top}; try{drag.setPointerCapture(e.pointerId);}catch{} };
   drag.onpointermove=e=>{ if (!d) return; const x=Math.max(4,Math.min(window.innerWidth-wrap.offsetWidth-4,e.clientX-d.x)), y=Math.max(4,Math.min(window.innerHeight-wrap.offsetHeight-4,e.clientY-d.y)); wrap.style.left=x+'px'; wrap.style.top=y+'px'; wrap.style.right='auto'; wrap.style.bottom='auto'; state.pos={x,y}; };
   drag.onpointerup=()=>{ if (d){ d=null; save(); } };
-  $('scannerBtn').onclick=()=>{ state.view=(state.view==='scanner')?'dashboard':'scanner'; save(); renderStrip(); renderBody(); };
-  $('stepPill').onclick=()=>{ if (state.view!=='dashboard') return; state.showSteps=!state.showSteps; save(); renderStrip(); };
-  $('syncBtn').onclick=()=>{ state.autoSync=!state.autoSync; save(); paintShell(); if (state.autoSync) syncPortalStep(true); };
-  $('themeSel').onchange=e=>{ state.theme=e.target.value; save(); paintShell(); };
-  $('zoomIn').onclick=()=>{ state.scale=Math.min(135,state.scale+10); save(); $('wrap').style.transform=`scale(${state.scale/100})`; };
-  $('zoomOut').onclick=()=>{ state.scale=Math.max(70,state.scale-10); save(); $('wrap').style.transform=`scale(${state.scale/100})`; };
-  $('minBtn').onclick=()=>{ state.minimized=!state.minimized; save(); wrap.classList.toggle('hide',state.minimized); $('miniDock').classList.toggle('show',state.minimized); };
-  $('miniDock').onclick=()=>{ state.minimized=false; save(); wrap.classList.remove('hide'); $('miniDock').classList.remove('show'); };
-  $('closeBtn').onclick=()=>{ host.remove(); };
-  $('diagBtn').onclick=showDiagnostic;
+  const sb=$('scannerBtn'); if (sb) sb.onclick=()=>{ if (state.minimized){ state.minimized=false; save(); wrap.classList.remove('hide'); $('miniDock').classList.remove('show'); } state.view=(state.view==='scanner')?'dashboard':'scanner'; save(); renderStrip(); renderBody(); };
+  const sp=$('stepPill'); if (sp) sp.onclick=()=>{ if (state.view!=='dashboard') return; state.showSteps=!state.showSteps; save(); renderStrip(); };
+  const sy=$('syncBtn'); if (sy) sy.onclick=()=>{ state.autoSync=!state.autoSync; save(); paintShell(); if (state.autoSync) syncPortalStep(true); };
+  const ts=$('themeSel'); if (ts) ts.onchange=e=>{ state.theme=e.target.value; save(); paintShell(); };
+  const zi=$('zoomIn'); if (zi) zi.onclick=()=>{ state.scale=Math.min(135,state.scale+10); save(); $('wrap').style.transform=`scale(${state.scale/100})`; };
+  const zo=$('zoomOut'); if (zo) zo.onclick=()=>{ state.scale=Math.max(70,state.scale-10); save(); $('wrap').style.transform=`scale(${state.scale/100})`; };
+  const mb=$('minBtn'); if (mb) mb.onclick=()=>{ state.minimized=!state.minimized; save(); wrap.classList.toggle('hide',state.minimized); $('miniDock').classList.toggle('show',state.minimized); };
+  const md=$('miniDock'); if (md) md.onclick=()=>{ state.minimized=false; save(); wrap.classList.remove('hide'); md.classList.remove('show'); };
+  const cb=$('closeBtn'); if (cb) cb.onclick=()=>{ host.remove(); };
+  const db=$('diagBtn'); if (db) db.onclick=showDiagnostic;
 }
 
 function showDiagnostic(){
@@ -857,19 +856,15 @@ function showDiagnostic(){
   const comp=getCompleteMemberIndices();
   const lines=[
     `=== AL MUHID ${VERSION} DIAGNOSTIC ===`,
-    'URL: '+location.href,
-    'detectedStep: '+detectPageStep(),
+    'URL: '+location.href, 'detectedStep: '+detectPageStep(),
     'view: '+state.view+' | showSteps: '+state.showSteps,
     'completeMembers: '+JSON.stringify(comp),
     'portalBlocks: '+getPortalMemberBlocks().length,
     'failedSteps: '+JSON.stringify(state.failedSteps),
     'geminiKeySet: '+(!!state.geminiApiKey),
-    '',
-    '--- Members ---',
-    ...[1,2,3,4,5].map(i=>`#${i}: complete=${isMemberComplete(i)} age=${calcAge(state.members[i]?.dob)} idType=${state.members[i]?.idType} rel=${state.members[i]?.relation} gender=${state.members[i]?.gender} marital=${state.members[i]?.marital} rule=${state.members[i]?.ruleTag||'-'}`),
-    '',
-    '--- Logs (last 80) ---',
-    ...logBuf.slice(-80)
+    '', '--- Members ---',
+    ...[1,2,3,4,5].map(i=>`#${i}: complete=${isMemberComplete(i)} age=${calcAge(state.members[i]?.dob)} rel=${state.members[i]?.relation} gender=${state.members[i]?.gender} marital=${state.members[i]?.marital} rule=${state.members[i]?.ruleTag||'-'}`),
+    '', '--- Logs (last 80) ---', ...logBuf.slice(-80)
   ].join('\n');
   const div=document.createElement('div'); div.className='diag';
   div.innerHTML=`<button id="diagCopy">📋 COPY ALL</button><button id="diagClose" style="background:#dc2626;margin-left:6px">✕</button><div>${escapeHtml(lines)}</div>`;
@@ -903,15 +898,14 @@ function renderMemberCard(idx){
     <div class="fbox"><label>নাম (ইংরেজি)</label><input data-mf="${idx}:nameEn" value="${escapeHtml(m.nameEn||'')}"/></div>
     <div class="fbox"><label>পরিচয়পত্রের ধরন</label><select data-mf="${idx}:idType"><option value="1" ${m.idType==='1'?'selected':''}>জাতীয় পরিচিতি (NID)</option><option value="2" ${m.idType==='2'?'selected':''}>জন্মনিবন্ধন</option></select></div>
     <div class="fbox ${m.idWarning?'warn':''}"><label>আইডি নম্বর</label><input data-mf="${idx}:idNo" inputmode="numeric" value="${escapeHtml(m.idNo||'')}"/></div>
-    <div class="fbox"><label>জন্ম তারিখ (DD/MM/YYYY)</label><input data-mf="${idx}:dob" placeholder="DD/MM/YYYY" value="${escapeHtml(m.dob||'')}"/></div>
+    <div class="fbox"><label>জন্ম তারিখ</label><input data-mf="${idx}:dob" placeholder="DD/MM/YYYY" value="${escapeHtml(m.dob||'')}"/></div>
     <div class="fbox"><label>বৈবাহিক অবস্থা</label><select data-mf="${idx}:marital">${selectOptionsHtml([''].concat(MARITAL_OPTS),m.marital)}</select></div>
     <div class="fbox"><label>ধর্ম</label><select data-mf="${idx}:religion">${selectOptionsHtml([''].concat(RELIGION_OPTS),m.religion)}</select></div>
     <div class="fbox"><label>পিতার নাম (বাংলা)</label><input data-mf="${idx}:fatherBn" value="${escapeHtml(m.fatherBn||'')}"/></div>
     <div class="fbox"><label>পিতার নাম (ইংরেজি)</label><input data-mf="${idx}:fatherEn" value="${escapeHtml(m.fatherEn||'')}"/></div>
     <div class="fbox"><label>মাতার নাম (বাংলা)</label><input data-mf="${idx}:motherBn" value="${escapeHtml(m.motherBn||'')}"/></div>
     <div class="fbox"><label>মাতার নাম (ইংরেজি)</label><input data-mf="${idx}:motherEn" value="${escapeHtml(m.motherEn||'')}"/></div>
-  </div>
-  <div class="rulebox"><h4>৬টি শর্ত/ম্যানুয়াল ঘর — ${m.ruleTag||'রুল অপেক্ষমাণ'}</h4><div class="grid2">
+  </div><div class="rulebox"><h4>৬টি শর্ত/ম্যানুয়াল ঘর — ${m.ruleTag||'রুল অপেক্ষমাণ'}</h4><div class="grid2">
     <div class="fbox"><label>পড়তে/লিখতে পারেন</label><select data-mf="${idx}:literacy">${selectOptionsHtml([''].concat(LIT_OPTS),m.literacy)}</select></div>
     <div class="fbox"><label>শিক্ষাগত যোগ্যতা</label><select data-mf="${idx}:education">${selectOptionsHtml([''].concat(EDU_OPTS),m.education)}</select></div>
     <div class="fbox"><label>বর্তমানে শিক্ষার্থী?</label><select data-mf="${idx}:isStudent">${selectOptionsHtml(['','হ্যাঁ','না'],m.isStudent)}</select></div>
@@ -932,7 +926,7 @@ function renderScanner(){
     const list=parseOcrText(state.scanResult);
     if (list.length){
       summary='<div class="scan-summary">';
-      list.forEach((m,i)=>{ const age=calcAge(m.dob); summary+=`<div class="srow"><span class="snum">${en2bn(i+1)}</span><span>${escapeHtml(m.nameBn||m.nameEn||'—')} (${m.gender||'—'}${age!==null?', '+en2bn(age)+' বছর':''}) → MEMBER-${en2bn(m.memberIndex||i+1)}</span></div>`; });
+      list.forEach((m,i)=>{ const age=calcAge(m.dob); summary+=`<div class="srow"><span class="snum">${en2bn(i+1)}</span><span>${escapeHtml(m.nameBn||m.nameEn||'—')} → MEMBER-${en2bn(m.memberIndex||i+1)}</span></div>`; });
       summary+='</div>';
     }
   }
@@ -960,13 +954,12 @@ function renderScanner(){
     </div>
     <div class="card">
       <button class="bigbtn" id="closeScanBtn">✅ ড্যাশবোর্ডে ফিরুন</button>
-      <button class="chip" id="retryScanBtn" style="display:${state.scanResult?'inline-block':'none'}">🔄 আবার স্ক্যান করুন</button>
     </div>`;
   bindScannerEvents();
 }
 
 function bindScannerEvents(){
-  const ki=$('geminiKeyInput'), sk=$('saveKeyBtn'), dk=$('deleteKeyBtn'), cb=$('cameraBtn'), gb=$('galleryBtn'), ci=$('cameraInput'), gi=$('galleryInput'), sb=$('scanBtn'), rb=$('refreshScanBtn'), db=$('deleteScanBtn'), cl=$('closeScanBtn'), rt=$('retryScanBtn');
+  const ki=$('geminiKeyInput'), sk=$('saveKeyBtn'), dk=$('deleteKeyBtn'), cb=$('cameraBtn'), gb=$('galleryBtn'), ci=$('cameraInput'), gi=$('galleryInput'), sb=$('scanBtn'), rb=$('refreshScanBtn'), db=$('deleteScanBtn'), cl=$('closeScanBtn');
   if (sk) sk.onclick=()=>{ state.geminiApiKey=(ki.value||'').trim(); save(); const ks=$('keyStatus'); if (ks) ks.textContent=state.geminiApiKey?'✅ সেভ হয়েছে':'⚠ খালি'; $('st').textContent=state.geminiApiKey?'API key সেভ হয়েছে':'API key খালি'; };
   if (dk) dk.onclick=()=>{ state.geminiApiKey=''; save(); renderBody(); $('st').textContent='API key মুছে ফেলা হয়েছে'; };
   if (cb) cb.onclick=()=>ci&&ci.click();
@@ -977,7 +970,7 @@ function bindScannerEvents(){
       state.scanStatus='⏳ ছবি প্রসেস হচ্ছে...'; save(); const st=$('scanStatus'); if (st) st.textContent=state.scanStatus;
       const {base64}=await compressImage(file);
       state.scanImageBase64=base64; state.scanResult=''; state.scanStatus='✅ ছবি প্রস্তুত — এখন স্ক্যান চাপুন'; save(); renderBody();
-    }catch(e){ state.scanStatus='❌ ছবি প্রসেস ব্যর্থ: '+e.message; save(); const st=$('scanStatus'); if (st) st.textContent=state.scanStatus; }
+    }catch(e){ state.scanStatus='❌ '+e.message; save(); const st=$('scanStatus'); if (st) st.textContent=state.scanStatus; }
   };
   if (ci) ci.onchange=e=>handleFile(e.target.files?.[0]);
   if (gi) gi.onchange=e=>handleFile(e.target.files?.[0]);
@@ -1009,14 +1002,14 @@ function bindScannerEvents(){
   if (rb) rb.onclick=()=>{ state.scanImageBase64=''; state.scanResult=''; state.scanStatus='প্রিভিউ রিফ্রেশ হয়েছে'; save(); renderBody(); };
   if (db) db.onclick=()=>{ if (!confirm('ছবি ও রেজাল্ট মুছে ফেলবেন?')) return; state.scanImageBase64=''; state.scanResult=''; state.scanStatus='সব মুছে ফেলা হয়েছে'; save(); renderBody(); };
   if (cl) cl.onclick=()=>{ state.view='dashboard'; save(); renderStrip(); renderBody(); };
-  if (rt) rt.onclick=()=>{ state.scanImageBase64=''; state.scanResult=''; state.scanStatus='নতুন ছবি দিন'; save(); renderBody(); };
 }
 
 function renderDashboard(){
   const body=$('body'); if (!body) return;
-  const s=STEPS[state.step-1]; body.classList.remove('hide');
+  const s=STEPS[Math.max(1,Math.min(11,state.step||1))-1]||STEPS[0];
+  body.classList.remove('hide');
   let html=`<div class="card">`;
-  if (s.noAutofill){ html+=`<div class="warn-banner">⚠ "${s.name}" ধাপে অটোফিল নিষিদ্ধ (লাল মার্ক)।</div><button class="bigbtn state-error" id="bigBtn">ব্লক! এই ধাপে অটোফিল হবে না</button>`; }
+  if (s.noAutofill){ html+=`<div class="warn-banner">⚠ "${escapeHtml(s.name)}" ধাপে অটোফিল নিষিদ্ধ (লাল মার্ক)।</div><button class="bigbtn state-error" id="bigBtn">ব্লক! এই ধাপে অটোফিল হবে না</button>`; }
   else { html+=`<button class="bigbtn sync-btn" id="autoSyncAllBtn">🚀 অটো-সিংক (সব ধাপ ১→৯ অটোফিল)</button><button class="bigbtn" id="bigBtn">⚡ এই ধাপ (${escapeHtml(s.name)}) ফিল করুন</button>`; }
   html+=`</div><div class="card"><div class="lbl">📱 ধাপ ২ — খানাপ্রধানের মোবাইল নম্বর</div><input id="wMobile" class="mobile-input" inputmode="tel" placeholder="01XXXXXXXXX" value="${escapeHtml(state.area.mobile||'')}"/></div><div class="card member-dashboard"><div class="between row"><span class="lbl">👥 সদস্য ড্যাশবোর্ড (${en2bn(getCompleteMemberIndices().length)}/${en2bn(5)} সম্পূর্ণ)</span><div class="row"><button class="chip" id="parseOcrBtn">OCR Apply</button><button class="chip" id="promptBtn">Prompt কপি</button></div></div><textarea id="ocrBox" placeholder="[MEMBER-1]...[/MEMBER-1] অথবা JSON পেস্ট করুন">${escapeHtml(state.ocrRaw||'')}</textarea>`;
   for (let i=1;i<=5;i++) html+=renderMemberCard(i);
@@ -1053,7 +1046,7 @@ function bindDashboardEvents(){
 
 function renderBody(){
   const body=$('body'); if (!body) return;
-  const s=STEPS[state.step-1];
+  const s=STEPS[Math.max(1,Math.min(11,state.step||1))-1]||STEPS[0];
   if ($('stepName')) $('stepName').textContent=s.name;
   if ($('stepNum')) $('stepNum').textContent=en2bn(state.step);
   if ($('dockStep')) $('dockStep').textContent=en2bn(state.step);
@@ -1086,7 +1079,7 @@ async function autoSyncAll(){
 }
 
 async function runCurrentAutofill(){
-  const s=STEPS[state.step-1], btn=$('bigBtn'); if (!btn) return;
+  const s=STEPS[Math.max(1,Math.min(11,state.step||1))-1]||STEPS[0], btn=$('bigBtn'); if (!btn) return;
   if (s.noAutofill){ btn.className='bigbtn state-error'; btn.textContent='ব্লক! এই ধাপে অটোফিল নিষিদ্ধ'; return; }
   btn.className='bigbtn'; btn.textContent='⏳ ফিল হচ্ছে...';
   try{

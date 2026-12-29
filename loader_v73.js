@@ -4,7 +4,7 @@
 const HOST_ID = 'al-muhid-pro-host';
 if (document.getElementById(HOST_ID)) return;
 
-const VERSION = 'v7.6';
+const VERSION = 'v7.7';
 const STORAGE_KEY = 'al_muhid_pro_v73';
 const OLD_KEY = 'al_muhid_pro_v74';
 
@@ -291,8 +291,18 @@ function compressImage(file){
   });
 }
 
+/* ===== Gemini API v7.7: Vision-capable filter + robust fallback ===== */
 let _modelsCache = null;
 let _workingModel = null;
+function _isVisionCapableModel(name){
+  const n = String(name||'').toLowerCase();
+  if (!n.startsWith('gemini-')) return false;
+  if (n.includes('tts') || n.includes('audio') || n.includes('embedding') || n.includes('aqa')) return false;
+  if (n.includes('gemma')) return false;
+  if (n.includes('learnlm')) return false;
+  if (n.endsWith('-image') || n.includes('-image-')) return false;
+  return true;
+}
 async function discoverModels(apiKey){
   if (_modelsCache && _modelsCache.length) return _modelsCache;
   try{
@@ -303,15 +313,26 @@ async function discoverModels(apiKey){
     const data = await res.json();
     const usable = (data.models || [])
       .filter(m => (m.supportedGenerationMethods || []).includes('generateContent'))
-      .map(m => m.name.replace(/^models\//, ''));
-    const priority = ['gemini-2.5-flash','gemini-3-flash-preview','gemini-2.0-flash','gemini-flash-latest'];
-    usable.sort((a,b)=>{
-      const ia = priority.findIndex(p=>a.includes(p));
-      const ib = priority.findIndex(p=>b.includes(p));
-      return (ia===-1?999:ia) - (ib===-1?999:ib);
-    });
+      .map(m => m.name.replace(/^models\//, ''))
+      .filter(_isVisionCapableModel);
+    const score = (m) => {
+      const s = m.toLowerCase();
+      if (s === 'gemini-2.5-flash') return 1;
+      if (s === 'gemini-3-flash-preview') return 2;
+      if (s === 'gemini-2.0-flash') return 3;
+      if (s === 'gemini-flash-latest') return 4;
+      if (s === 'gemini-2.0-flash-exp') return 5;
+      if (s === 'gemini-2.5-pro') return 6;
+      if (s === 'gemini-pro-latest') return 7;
+      if (s === 'gemini-1.5-flash-latest' || s === 'gemini-1.5-flash') return 8;
+      if (s === 'gemini-1.5-pro-latest' || s === 'gemini-1.5-pro') return 9;
+      if (s.includes('flash') && !s.includes('thinking')) return 10;
+      if (s.includes('pro')) return 11;
+      return 99;
+    };
+    usable.sort((a,b)=>score(a)-score(b));
     if (usable.length > 0) _modelsCache = usable;
-    dlog('Discovered models:', usable.slice(0,10).join(', '));
+    dlog('Discovered models (filtered):', usable.slice(0,10).join(', '));
     return usable;
   }catch(e){
     dlog('discoverModels err:', e.message);
@@ -325,10 +346,19 @@ async function callGeminiVision(base64){
   if (rawKey.length < 30) throw new Error('API key অসম্পূর্ণ — পুরো কী পেস্ট করুন');
 
   const discovered = await discoverModels(rawKey);
-  const fallback = ['gemini-2.5-flash','gemini-3-flash-preview','gemini-2.0-flash','gemini-2.0-flash-exp','gemini-flash-latest','gemini-pro-latest','gemini-1.5-flash-latest'];
+  const fallback = [
+    'gemini-2.5-flash',
+    'gemini-3-flash-preview',
+    'gemini-2.0-flash',
+    'gemini-flash-latest',
+    'gemini-2.0-flash-exp',
+    'gemini-2.5-pro',
+    'gemini-pro-latest',
+    'gemini-1.5-flash-latest'
+  ];
   const tried = new Set();
   const candidates = [];
-  if (_workingModel) { candidates.push(_workingModel); tried.add(_workingModel); }
+  if (_workingModel && !tried.has(_workingModel)) { candidates.push(_workingModel); tried.add(_workingModel); }
   for (const m of discovered.concat(fallback)){
     if (!tried.has(m)) { tried.add(m); candidates.push(m); }
   }
@@ -348,10 +378,18 @@ async function callGeminiVision(base64){
       });
       if (!res.ok){
         const eb = await res.text().catch(()=> '');
-        let short = eb.slice(0,200);
-        try { const j = JSON.parse(eb); if (j.error && j.error.message) short = j.error.message; } catch {}
-        if (res.status === 404) { lastErr = new Error('404 ' + model); continue; }
-        throw new Error('HTTP ' + res.status + ': ' + short);
+        let msg = eb.slice(0,250);
+        try { const j = JSON.parse(eb); if (j.error && j.error.message) msg = j.error.message; } catch {}
+        const status = res.status;
+        if (status === 401 || status === 403 || /API key not valid/i.test(msg)) {
+          throw new Error('HTTP ' + status + ': ' + msg);
+        }
+        if (status === 404 || status === 400 || /not found|not supported|not enabled|modality|invalid argument/i.test(msg)) {
+          dlog('Model skipped (' + model + '):', msg);
+          lastErr = new Error('HTTP ' + status + ': ' + msg);
+          continue;
+        }
+        throw new Error('HTTP ' + status + ': ' + msg);
       }
       const data = await res.json();
       const text = data && data.candidates && data.candidates[0] && data.candidates[0].content && data.candidates[0].content.parts && data.candidates[0].content.parts[0] && data.candidates[0].content.parts[0].text;
@@ -362,7 +400,7 @@ async function callGeminiVision(base64){
     }catch(e){
       lastErr = e;
       dlog('Gemini fail:', model, e.message);
-      if (!/404/.test(e.message)) throw e;
+      if (/API key not valid/i.test(e.message) || /^HTTP 401/.test(e.message) || /^HTTP 403/.test(e.message)) throw e;
     }
   }
   throw lastErr || new Error('সব মডেল ব্যর্থ');

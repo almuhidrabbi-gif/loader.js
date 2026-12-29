@@ -4,9 +4,9 @@
 const HOST_ID = 'al-muhid-pro-host';
 if (document.getElementById(HOST_ID)) return;
 
-const VERSION = 'v7.3';
-const STORAGE_KEY = 'al_muhid_pro_v73';
-const OLD_KEY = 'al_muhid_pro_v72';
+const VERSION = 'v7.4';
+const STORAGE_KEY = 'al_muhid_pro_v74';
+const OLD_KEY = 'al_muhid_pro_v73';
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const bn2en = s => String(s || '').replace(/[০-৯]/g, d => '০১২৩৪৫৬৭৮৯'.indexOf(d));
@@ -309,21 +309,33 @@ function compressImage(file){
   });
 }
 
+/* ⭐ v7.4: x-goog-api-key হেডার + AQ. কী সাপোর্ট */
 async function callGeminiVision(base64){
-  if (!state.geminiApiKey) throw new Error('আগে API key সেভ করুন');
+  const rawKey = String(state.geminiApiKey || '').replace(/[\u200b\u200c\u200d\s]/g, '').trim();
+  if (!rawKey) throw new Error('আগে API key সেভ করুন');
+  if (rawKey.length < 30) throw new Error('API key অসম্পূর্ণ — পুরো কী পেস্ট করুন');
   const models = ['gemini-2.0-flash','gemini-1.5-flash','gemini-1.5-pro'];
   let lastErr = null;
   for (const model of models){
     try{
-      dlog('Gemini try:', model);
-      const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(state.geminiApiKey)}`, {
-        method:'POST', headers:{'Content-Type':'application/json'},
+      dlog('Gemini try:', model, '| key prefix:', rawKey.slice(0,6)+'...');
+      const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
+        method:'POST',
+        headers:{
+          'Content-Type':'application/json',
+          'x-goog-api-key': rawKey
+        },
         body: JSON.stringify({
           contents:[{ parts:[{text:GEMINI_PROMPT},{inline_data:{mime_type:'image/jpeg',data:base64}}] }],
           generationConfig:{temperature:0.2,maxOutputTokens:8192}
         })
       });
-      if (!res.ok){ const eb=await res.text().catch(()=> ''); throw new Error(`HTTP ${res.status}: ${eb.slice(0,120)}`); }
+      if (!res.ok){
+        const eb = await res.text().catch(()=> '');
+        let short = eb.slice(0,200);
+        try { const j = JSON.parse(eb); if (j.error?.message) short = j.error.message; } catch {}
+        throw new Error(`HTTP ${res.status}: ${short}`);
+      }
       const data = await res.json();
       const text = data?.candidates?.[0]?.content?.parts?.[0]?.text;
       if (!text) throw new Error('AI থেকে খালি রেসপন্স');
@@ -637,7 +649,7 @@ async function fillPortalStep9(){
   return n;
 }
 
-/* ===== STEP 8 ===== */
+/* ===== STEP 8 (সদস্য ১ স্কিপ হবে না) ===== */
 function getPortalMemberBlocks(){
   const cards=[...document.querySelectorAll('.fm-member-card')]; if (cards.length>=1) return cards;
   const root=getActiveFormRoot();
@@ -724,13 +736,13 @@ function paintShell(){
     .brand .name{font-weight:900;font-size:14px;letter-spacing:.3px}
     .brand .ver{font-size:9px;background:rgba(255,255,255,.24);padding:1px 6px;border-radius:999px;border:1px solid ${th.border};font-weight:700}
     .tools{display:flex;gap:3px;align-items:center;flex-wrap:wrap;justify-content:flex-end}
-    .ibtn{border:1px solid ${th.border};background:rgba(255,255,255,0.20);color:${th.ink};border-radius:10px;padding:5px 8px;font-size:12px;cursor:pointer;font-weight:700;min-width:30px;min-height:30px;display:inline-flex;align-items:center;justify-content:center;touch-action:manipulation;user-select:none}
+    .ibtn{border:1px solid ${th.border};background:rgba(255,255,255,0.20);color:${th.ink};border-radius:10px;padding:5px 8px;font-size:12px;cursor:pointer;font-weight:700;min-width:30px;min-height:30px;display:inline-flex;align-items:center;justify-content:center;touch-action:manipulation;user-select:none;transition:transform .1s}
     .ibtn:active{transform:scale(.9);background:rgba(255,255,255,.35)}
     .ibtn.on{background:#fff;color:#0f291e;font-weight:800}
     .ibtn.scanner{background:linear-gradient(135deg,#f59e0b,#d97706);color:#fff;border-color:transparent;box-shadow:0 3px 10px rgba(245,158,11,.45)}
     .themeSel{border:1px solid ${th.border};background:rgba(0,0,0,.28);color:${th.ink};border-radius:10px;padding:4px 6px;font-size:10.5px;font-weight:700;max-width:72px;min-height:30px}
     .themeSel option{background:#1e293b;color:#fff}
-    .step-pill{display:flex;align-items:center;gap:8px;padding:7px 14px;margin:8px 12px 0;border-radius:999px;background:${th.accent};color:#fff;font-weight:800;font-size:12.5px;align-self:flex-start;box-shadow:0 4px 14px rgba(0,0,0,.25);cursor:pointer;user-select:none;touch-action:manipulation}
+    .step-pill{display:flex;align-items:center;gap:8px;padding:7px 14px;margin:8px 12px 0;border-radius:999px;background:${th.accent};color:#fff;font-weight:800;font-size:12.5px;align-self:flex-start;box-shadow:0 4px 14px rgba(0,0,0,.25);cursor:pointer;user-select:none;touch-action:manipulation;transition:transform .12s}
     .step-pill:active{transform:scale(.96)}
     .step-pill b{font-size:18px;line-height:1;background:rgba(255,255,255,0.30);padding:1px 8px;border-radius:999px}
     .step-pill .chev{font-size:11px;opacity:.85;margin-left:8px}
@@ -773,12 +785,12 @@ function paintShell(){
     .rulebox{border:1.5px dashed #fde68a;border-radius:12px;padding:9px;background:rgba(0,0,0,0.20);display:flex;flex-direction:column;gap:7px}
     .rulebox h4{margin:0;font-size:11.5px;color:#fde68a;font-weight:800}
     textarea{width:100%;min-height:60px;border-radius:10px;border:1px solid ${th.border};background:rgba(0,0,0,0.32);color:#fff;padding:9px;font-size:11.5px;font-family:monospace;resize:vertical;outline:none}
-    .bigbtn{width:100%;border:0;border-radius:12px;padding:13px 16px;background:#09090b;color:#fff;font-weight:800;font-size:14px;cursor:pointer;box-shadow:0 8px 20px rgba(0,0,0,0.28);font-family:inherit;min-height:48px;touch-action:manipulation;user-select:none}
+    .bigbtn{width:100%;border:0;border-radius:12px;padding:13px 16px;background:#09090b;color:#fff;font-weight:800;font-size:14px;cursor:pointer;box-shadow:0 8px 20px rgba(0,0,0,0.28);font-family:inherit;min-height:48px;touch-action:manipulation;user-select:none;transition:transform .1s}
     .bigbtn:active{transform:scale(.97)}
     .bigbtn.state-success{background:linear-gradient(135deg,#059669,#10b981)}
     .bigbtn.state-error{background:linear-gradient(135deg,#dc2626,#ef4444)}
     .bigbtn.sync-btn{background:linear-gradient(135deg,#007aff,#5856d6);box-shadow:0 8px 22px rgba(88,86,214,.45)}
-    .chip{border:1px solid ${th.border};background:rgba(255,255,255,0.20);color:${th.ink};border-radius:999px;padding:7px 12px;font-size:11.5px;cursor:pointer;font-weight:700;min-height:36px;touch-action:manipulation;user-select:none}
+    .chip{border:1px solid ${th.border};background:rgba(255,255,255,0.20);color:${th.ink};border-radius:999px;padding:7px 12px;font-size:11.5px;cursor:pointer;font-weight:700;min-height:36px;touch-action:manipulation;user-select:none;transition:transform .15s}
     .chip:active{transform:scale(.94);background:rgba(255,255,255,.32)}
     .ftr{display:flex;justify-content:space-between;align-items:center;padding:8px 13px;font-size:11px;background:rgba(0,0,0,0.34);border-top:1px solid ${th.border};gap:6px;font-weight:700;flex-shrink:0}
     .hide{display:none!important}
@@ -788,19 +800,19 @@ function paintShell(){
     .miniDock{position:fixed;right:14px;bottom:14px;display:none;align-items:center;gap:9px;padding:10px 16px;border-radius:999px;background:${th.accent};color:#fff;font-weight:800;font-size:13px;box-shadow:0 12px 28px rgba(0,0,0,.45);cursor:pointer;pointer-events:auto;border:1.5px solid #fff;touch-action:manipulation;user-select:none}
     .miniDock.show{display:flex}
     .scanner-card{background:linear-gradient(160deg,rgba(255,255,255,.18),rgba(255,255,255,.08));padding:14px}
-    .key-input{width:100%;border:1.5px solid ${th.border};border-radius:10px;background:rgba(0,0,0,.32);color:#fff;padding:10px 12px;font-size:13px;font-family:monospace;outline:none;font-weight:600;min-height:44px}
+    .key-input{width:100%;border:1.5px solid ${th.border};border-radius:10px;background:rgba(0,0,0,.32);color:#fff;padding:10px 12px;font-size:12.5px;font-family:monospace;outline:none;font-weight:600;min-height:44px;letter-spacing:.3px}
     .preview-box{border:2px dashed ${th.border};border-radius:16px;min-height:220px;max-height:340px;display:flex;align-items:center;justify-content:center;overflow:hidden;background:rgba(0,0,0,.25)}
     .preview-box.has-img{border-style:solid;border-color:#10b981;background:rgba(0,0,0,.35)}
     .preview-box img{max-width:100%;max-height:100%;object-fit:contain;border-radius:10px}
     .preview-placeholder{color:rgba(255,255,255,.55);font-size:12px;text-align:center;padding:24px;font-weight:600;line-height:1.6}
-    .btn-upload{min-height:56px;padding:14px 16px;border-radius:14px;font-size:13.5px;font-weight:800;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px;border:1.5px solid ${th.border};background:rgba(255,255,255,.22);color:#fff;box-shadow:0 4px 12px rgba(0,0,0,.18);font-family:inherit}
+    .btn-upload{min-height:56px;padding:14px 16px;border-radius:14px;font-size:13.5px;font-weight:800;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px;border:1.5px solid ${th.border};background:rgba(255,255,255,.22);color:#fff;box-shadow:0 4px 12px rgba(0,0,0,.18);font-family:inherit;touch-action:manipulation}
     .btn-upload:active{transform:scale(.96)}
-    .btn-action{min-height:52px;padding:12px 14px;border-radius:13px;font-size:13px;font-weight:800;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:6px;border:1.5px solid ${th.border};background:rgba(255,255,255,.22);color:#fff;box-shadow:0 4px 12px rgba(0,0,0,.18);font-family:inherit}
+    .btn-action{min-height:52px;padding:12px 14px;border-radius:13px;font-size:13px;font-weight:800;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:6px;border:1.5px solid ${th.border};background:rgba(255,255,255,.22);color:#fff;box-shadow:0 4px 12px rgba(0,0,0,.18);font-family:inherit;touch-action:manipulation}
     .btn-action:active{transform:scale(.95)}
     .btn-action.primary{background:linear-gradient(135deg,#059669,#10b981);border-color:transparent}
     .btn-action.danger{background:linear-gradient(135deg,#dc2626,#ef4444);border-color:transparent}
     .btn-action:disabled{opacity:0.42;cursor:not-allowed}
-    .scan-status{padding:11px 14px;border-radius:12px;background:rgba(0,0,0,.34);font-size:12px;font-weight:700;color:#fff;text-align:center;border:1.5px solid ${th.border};min-height:42px;display:flex;align-items:center;justify-content:center}
+    .scan-status{padding:11px 14px;border-radius:12px;background:rgba(0,0,0,.34);font-size:12px;font-weight:700;color:#fff;text-align:center;border:1.5px solid ${th.border};min-height:42px;display:flex;align-items:center;justify-content:center;word-break:break-word;line-height:1.45}
     .scan-status.scanning{background:rgba(59,130,246,.35);border-color:#3b82f6}
     .scan-summary{padding:10px 13px;border-radius:12px;background:rgba(5,150,105,.22);border:1.5px solid #10b981;font-size:12px;color:#fff;line-height:1.6}
     .scan-summary .srow{display:flex;align-items:center;gap:8px;padding:3px 0}
@@ -854,6 +866,9 @@ function bindChrome(){
 function showDiagnostic(){
   const old=sr.querySelector('.diag'); if (old){ old.remove(); return; }
   const comp=getCompleteMemberIndices();
+  const keyInfo = state.geminiApiKey
+    ? `${state.geminiApiKey.slice(0,4)}...${state.geminiApiKey.slice(-4)} (len=${state.geminiApiKey.replace(/\s/g,'').length})`
+    : '(empty)';
   const lines=[
     `=== AL MUHID ${VERSION} DIAGNOSTIC ===`,
     'URL: '+location.href, 'detectedStep: '+detectPageStep(),
@@ -861,7 +876,7 @@ function showDiagnostic(){
     'completeMembers: '+JSON.stringify(comp),
     'portalBlocks: '+getPortalMemberBlocks().length,
     'failedSteps: '+JSON.stringify(state.failedSteps),
-    'geminiKeySet: '+(!!state.geminiApiKey),
+    'geminiKey: '+keyInfo,
     '', '--- Members ---',
     ...[1,2,3,4,5].map(i=>`#${i}: complete=${isMemberComplete(i)} age=${calcAge(state.members[i]?.dob)} rel=${state.members[i]?.relation} gender=${state.members[i]?.gender} marital=${state.members[i]?.marital} rule=${state.members[i]?.ruleTag||'-'}`),
     '', '--- Logs (last 80) ---', ...logBuf.slice(-80)
@@ -905,7 +920,7 @@ function renderMemberCard(idx){
     <div class="fbox"><label>পিতার নাম (ইংরেজি)</label><input data-mf="${idx}:fatherEn" value="${escapeHtml(m.fatherEn||'')}"/></div>
     <div class="fbox"><label>মাতার নাম (বাংলা)</label><input data-mf="${idx}:motherBn" value="${escapeHtml(m.motherBn||'')}"/></div>
     <div class="fbox"><label>মাতার নাম (ইংরেজি)</label><input data-mf="${idx}:motherEn" value="${escapeHtml(m.motherEn||'')}"/></div>
-  </div><div class="rulebox"><h4>৬টি শর্ত/ম্যানুয়াল ঘর — ${m.ruleTag||'রুল অপেক্ষমাণ'}</h4><div class="grid2">
+  </div><div class="rulebox"><h4>৬টি শর্ত/ম্যানুয়াল ঘর — ${escapeHtml(m.ruleTag||'রুল অপেক্ষমাণ')}</h4><div class="grid2">
     <div class="fbox"><label>পড়তে/লিখতে পারেন</label><select data-mf="${idx}:literacy">${selectOptionsHtml([''].concat(LIT_OPTS),m.literacy)}</select></div>
     <div class="fbox"><label>শিক্ষাগত যোগ্যতা</label><select data-mf="${idx}:education">${selectOptionsHtml([''].concat(EDU_OPTS),m.education)}</select></div>
     <div class="fbox"><label>বর্তমানে শিক্ষার্থী?</label><select data-mf="${idx}:isStudent">${selectOptionsHtml(['','হ্যাঁ','না'],m.isStudent)}</select></div>
@@ -933,7 +948,7 @@ function renderScanner(){
   body.innerHTML=`
     <div class="card scanner-card">
       <div class="lbl">🔑 Gemini API Key</div>
-      <input id="geminiKeyInput" class="key-input" type="text" placeholder="AIzaSy..." value="${escapeHtml(state.geminiApiKey||'')}"/>
+      <input id="geminiKeyInput" class="key-input" type="text" placeholder="AQ. ... অথবা AIzaSy..." value="${escapeHtml(state.geminiApiKey||'')}"/>
       <div class="row"><button class="chip" id="saveKeyBtn">💾 সেভ</button><button class="chip" id="deleteKeyBtn">🗑️ মুছুন</button><span class="meta" id="keyStatus">${state.geminiApiKey?'✅ সেভ করা আছে':'⚠ সেভ করা নেই'}</span></div>
     </div>
     <div class="card scanner-card">
@@ -960,7 +975,14 @@ function renderScanner(){
 
 function bindScannerEvents(){
   const ki=$('geminiKeyInput'), sk=$('saveKeyBtn'), dk=$('deleteKeyBtn'), cb=$('cameraBtn'), gb=$('galleryBtn'), ci=$('cameraInput'), gi=$('galleryInput'), sb=$('scanBtn'), rb=$('refreshScanBtn'), db=$('deleteScanBtn'), cl=$('closeScanBtn');
-  if (sk) sk.onclick=()=>{ state.geminiApiKey=(ki.value||'').trim(); save(); const ks=$('keyStatus'); if (ks) ks.textContent=state.geminiApiKey?'✅ সেভ হয়েছে':'⚠ খালি'; $('st').textContent=state.geminiApiKey?'API key সেভ হয়েছে':'API key খালি'; };
+  if (sk) sk.onclick=()=>{
+    const clean = (ki.value||'').replace(/[\u200b\u200c\u200d\s]/g,'').trim();
+    state.geminiApiKey=clean; save();
+    const ks=$('keyStatus');
+    if (ks) ks.textContent = clean ? `✅ সেভ (${clean.slice(0,4)}...${clean.slice(-4)} · ${clean.length})` : '⚠ খালি';
+    $('st').textContent = clean ? 'API key সেভ হয়েছে' : 'API key খালি';
+    if (ki) ki.value = clean;
+  };
   if (dk) dk.onclick=()=>{ state.geminiApiKey=''; save(); renderBody(); $('st').textContent='API key মুছে ফেলা হয়েছে'; };
   if (cb) cb.onclick=()=>ci&&ci.click();
   if (gb) gb.onclick=()=>gi&&gi.click();

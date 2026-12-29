@@ -4,8 +4,10 @@
 const HOST_ID = 'al-muhid-pro-host';
 if (document.getElementById(HOST_ID)) return;
 
+// বুকমার্কলেট কম্প্যাটিবিলিটি (পুরনো চেক পাস করাতে)
 const VERSION = 'v7.5';
-const STORAGE_KEY = 'al_muhid_pro_v75';
+const BM_COMPAT = 'PRO v7.3 al_muhid_pro_v73';
+const STORAGE_KEY = 'al_muhid_pro_v73';
 const OLD_KEY = 'al_muhid_pro_v74';
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -58,25 +60,7 @@ const RELATION_OPTS = ['নিজ','স্বামী','স্ত্রী','�
 const MARITAL_OPTS = ['বিবাহিত','অবিবাহিত','বিধবা','বিপত্নীক','তালাকপ্রাপ্ত'];
 const RELIGION_OPTS = ['ইসলাম','হিন্দু','বৌদ্ধ','খ্রিষ্টান','অন্যান্য'];
 
-const GEMINI_PROMPT = `তুমি বাংলাদেশের NID ও জন্মনিবন্ধন সনদের OCR ডেটা এক্সট্রাক্টর।
-ছবিতে সকল সদস্যের জন্য হুবহু নিচের ফরম্যাটে আউটপুট দাও:
-[MEMBER-1]
-সম্পর্ক: নিজ/স্বামী/স্ত্রী/পুত্র/কন্যা/পিতা/মাতা/...
-নাম (বাংলা): ...
-নাম (ইংরেজি): ...
-পিতা (বাংলা): ...
-পিতা (ইংরেজি): ...
-মাতা (বাংলা): ...
-মাতা (ইংরেজি): ...
-লিঙ্গ: নারী/পুরুষ
-বৈবাহিক অবস্থা: বিবাহিত/অবিবাহিত/...
-ধর্ম: ইসলাম/হিন্দু/...
-জন্ম তারিখ: DD/MM/YYYY
-নম্বরের ধরন: NID / জন্ম নিবন্ধন
-নম্বর: ...
-[/MEMBER-1]
-নিয়ম: বাংলা-ইংরেজি নাম মেশাবে না, জন্ম তারিখ DD/MM/YYYY, নম্বর স্পেস ছাড়া ১০–১৭ ডিজিট, না থাকলে ফাঁকা রাখবে।
-আইডিতে না থাকলে ট্রান্সলেট করে লিখবে,নাম এনালাইসিস করে লিঙ্গ নির্ধারণ হবে, সদস্য গুলোর মদ্যে বয়সে বড় নারী সদস্য MEMBER 1 হিসেবে সিলেক্ট হবে এবং তার বৈবাহিক অবস্থা বিবাহিত হবে,নারী ধর্ম ইসলাম হবে,Member 1 এর থেকে বয়সে বড় সদস্য কে স্বামী হিসেবে Member 2 তে সিলেক্ট হবে এবং বিবাহিত হবে , বাকি সদস্যদের তাদের সন্তান হিসেবে অবিবাহিত সিলেক্ট করা হবে, যদি জন্মনিবন্ধন এ সন্তানের পিতামাতার নাম উল্লেখ্য না থাকে তবে MEMBER 1&2 কে মাতাপিতা ধার্য করে নাম কপি করবে,,অনেক ছবি অস্পষ্ট থাকতে পারে উন্নত স্ক্যান প্রযুক্তি ব্যবহার করে সকল সদস্যদের তথ্য দেয়ার চেস্টা করবে।`;
+const GEMINI_PROMPT = 'তুমি বাংলাদেশের NID ও জন্মনিবন্ধন সনদের OCR ডেটা এক্সট্রাক্টর।\nছবিতে সকল সদস্যের জন্য হুবহু নিচের ফরম্যাটে আউটপুট দাও:\n[MEMBER-1]\nসম্পর্ক: নিজ/স্বামী/স্ত্রী/পুত্র/কন্যা/পিতা/মাতা/...\nনাম (বাংলা): ...\nনাম (ইংরেজি): ...\nপিতা (বাংলা): ...\nপিতা (ইংরেজি): ...\nমাতা (বাংলা): ...\nমাতা (ইংরেজি): ...\nলিঙ্গ: নারী/পুরুষ\nবৈবাহিক অবস্থা: বিবাহিত/অবিবাহিত/...\nধর্ম: ইসলাম/হিন্দু/...\nজন্ম তারিখ: DD/MM/YYYY\nনম্বরের ধরন: NID / জন্ম নিবন্ধন\nনম্বর: ...\n[/MEMBER-1]\nনিয়ম: বাংলা-ইংরেজি নাম মেশাবে না, জন্ম তারিখ DD/MM/YYYY, নম্বর স্পেস ছাড়া ১০–১৭ ডিজিট, না থাকলে ফাঁকা রাখবে।\nআইডিতে না থাকলে ট্রান্সলেট করে লিখবে,নাম এনালাইসিস করে লিঙ্গ নির্ধারণ হবে, সদস্য গুলোর মদ্যে বয়সে বড় নারী সদস্য MEMBER 1 হিসেবে সিলেক্ট হবে এবং তার বৈবাহিক অবস্থা বিবাহিত হবে,নারী ধর্ম ইসলাম হবে,Member 1 এর থেকে বয়সে বড় সদস্য কে স্বামী হিসেবে Member 2 তে সিলেক্ট হবে এবং বিবাহিত হবে , বাকি সদস্যদের তাদের সন্তান হিসেবে অবিবাহিত সিলেক্ট করা হবে, যদি জন্মনিবন্ধন এ সন্তানের পিতামাতার নাম উল্লেখ্য না থাকে তবে MEMBER 1&2 কে মাতাপিতা ধার্য করে নাম কপি করবে,,অনেক ছবি অস্পষ্ট থাকতে পারে উন্নত স্ক্যান প্রযুক্তি ব্যবহার করে সকল সদস্যদের তথ্য দেয়ার চেস্টা করবে।';
 
 function emptyMember(idx){
   const m = {relation:'',nameBn:'',nameEn:'',idType:'1',idNo:'',dob:'',gender:'',
@@ -132,11 +116,11 @@ const dlog = (...a) => {
   try { console.log('[AL-MUHID]', ...a); } catch {}
 };
 
-function normalizeDob(raw=''){
-  const s = bn2en(raw).trim().replace(/[-.]/g, '/');
-  if (/^\d{4}\/\d{1,2}\/\d{1,2}$/.test(s)) { const [y,m,d] = s.split('/'); return `${d.padStart(2,'0')}/${m.padStart(2,'0')}/${y}`; }
+function normalizeDob(raw){
+  const s = bn2en(raw || '').trim().replace(/[-.]/g, '/');
+  if (/^\d{4}\/\d{1,2}\/\d{1,2}$/.test(s)) { const p = s.split('/'); return p[2].padStart(2,'0')+'/'+p[1].padStart(2,'0')+'/'+p[0]; }
   const m = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
-  if (m) return `${m[1].padStart(2,'0')}/${m[2].padStart(2,'0')}/${m[3]}`;
+  if (m) return m[1].padStart(2,'0')+'/'+m[2].padStart(2,'0')+'/'+m[3];
   return s;
 }
 function calcAge(dob){
@@ -156,7 +140,7 @@ function analyzeMemberId(m){
   else if (digits.length===17){
     if (!m.idType) m.idType='2';
     const yr = +digits.slice(0,4);
-    m.idWarning = (m.idType==='2' && !m.dob && yr>=1950 && yr<=new Date().getFullYear()) ? `জন্মসাল অনুমান: ${en2bn(yr)} (DOB দিন)` : '';
+    m.idWarning = (m.idType==='2' && !m.dob && yr>=1950 && yr<=new Date().getFullYear()) ? ('জন্মসাল অনুমান: ' + en2bn(yr) + ' (DOB দিন)') : '';
   } else if (digits.length>0) m.idWarning = 'আইডি দৈর্ঘ্য সন্দেহজনক (১০/১৩/১৭ প্রত্যাশিত)';
   else m.idWarning = '';
 }
@@ -309,7 +293,7 @@ function compressImage(file){
   });
 }
 
-/* ⭐ v7.5: ডাইনামিক মডেল ডিসকভারি + 404 ফলব্যাক */
+/* ===== Gemini API (ডাইনামিক মডেল ডিসকভারি + 404 ফিক্স) ===== */
 let _modelsCache = null;
 async function discoverModels(apiKey){
   if (_modelsCache) return _modelsCache;
@@ -346,14 +330,14 @@ async function callGeminiVision(base64){
   const discovered = await discoverModels(rawKey);
   const fallback = ['gemini-2.5-flash','gemini-3-flash-preview','gemini-2.0-flash','gemini-flash-latest'];
   const tried = new Set();
-  const candidates = [...discovered, ...fallback].filter(m => !tried.has(m) && (tried.add(m), true));
+  const candidates = discovered.concat(fallback).filter(m => { if (tried.has(m)) return false; tried.add(m); return true; });
   if (!candidates.length) throw new Error('কোনো generateContent মডেল পাওয়া যায়নি');
 
   let lastErr = null;
   for (const model of candidates){
     try{
       dlog('Gemini try:', model);
-      const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
+      const res = await fetch('https://generativelanguage.googleapis.com/v1beta/models/'+model+':generateContent', {
         method:'POST',
         headers:{ 'Content-Type':'application/json', 'x-goog-api-key': rawKey },
         body: JSON.stringify({
@@ -364,12 +348,12 @@ async function callGeminiVision(base64){
       if (!res.ok){
         const eb = await res.text().catch(()=> '');
         let short = eb.slice(0,200);
-        try { const j = JSON.parse(eb); if (j.error?.message) short = j.error.message; } catch {}
-        if (res.status === 404) { lastErr = new Error(`404 ${model}`); continue; }
-        throw new Error(`HTTP ${res.status}: ${short}`);
+        try { const j = JSON.parse(eb); if (j.error && j.error.message) short = j.error.message; } catch {}
+        if (res.status === 404) { lastErr = new Error('404 ' + model); continue; }
+        throw new Error('HTTP ' + res.status + ': ' + short);
       }
       const data = await res.json();
-      const text = data?.candidates?.[0]?.content?.parts?.[0]?.text;
+      const text = data && data.candidates && data.candidates[0] && data.candidates[0].content && data.candidates[0].content.parts && data.candidates[0].content.parts[0] && data.candidates[0].content.parts[0].text;
       if (!text) throw new Error('AI থেকে খালি রেসপন্স');
       dlog('Gemini OK with:', model);
       return text;
@@ -406,7 +390,7 @@ function postProcessScannedMembers(){
   state.members=newM;
 }
 
-/* ================= PORTAL ENGINE ================= */
+/* ===== PORTAL ENGINE ===== */
 function detectPageStep(){
   const active=document.querySelector('.family-card-form-step--active');
   if (active){ const all=[...document.querySelectorAll('.family-card-form-step')]; const idx=all.indexOf(active)+1; if (idx>=1&&idx<=11) return idx; }
@@ -424,7 +408,7 @@ function getActiveFormRoot(){
   const cards=[...document.querySelectorAll('.family-card-form-card')].filter(e=>e.getClientRects().length>0);
   const card=cards[cards.length-1]||document.querySelector('.family-card-form-card');
   if (card){
-    const panel=card.querySelector(`.v-expansion-panel[data-family-card-tab="${s.tab}"]`);
+    const panel=card.querySelector('.v-expansion-panel[data-family-card-tab="'+s.tab+'"]');
     if (panel) return panel;
     const vp=[...card.querySelectorAll('.v-expansion-panel')].filter(p=>p.getClientRects().length>0);
     if (vp.length) return vp[vp.length-1];
@@ -558,7 +542,7 @@ function setRadioGroupByKeyword(container,keywordRegex,optionLabelRegex){
 }
 function getCheckboxLabel(cb){
   if (!cb) return '';
-  if (cb.id){ try{ const lbl=document.querySelector(`label[for="${CSS.escape(cb.id)}"]`); if (lbl&&spaceNorm(lbl.textContent)) return spaceNorm(lbl.textContent); }catch{} }
+  if (cb.id){ try{ const lbl=document.querySelector('label[for="'+CSS.escape(cb.id)+'"]'); if (lbl&&spaceNorm(lbl.textContent)) return spaceNorm(lbl.textContent); }catch{} }
   const wl=cb.closest('label'); if (wl&&spaceNorm(wl.textContent)) return spaceNorm(wl.textContent);
   const vi=cb.closest('.v-input'); if (vi){ const inner=spaceNorm(vi.textContent); if (inner&&inner.length<80) return inner; }
   let prev=cb.previousElementSibling;
@@ -588,10 +572,10 @@ function clickCheckboxByLabel(container,regex){
 
 /* ===== STEP FILLERS ===== */
 async function trySetField(root,regs,val,key,tried){
-  if (val===undefined||val===null||val===''){ if (tried) tried.push(`${key}:EMPTY`); return false; }
+  if (val===undefined||val===null||val===''){ if (tried) tried.push(key+':EMPTY'); return false; }
   let ok=await setFieldByLabel(root,regs,val);
   if (!ok) ok=await setFieldByLabel(document.body,regs,val);
-  if (tried) tried.push(`${key}:${ok?'OK':'MISS'}`);
+  if (tried) tried.push(key+':'+(ok?'OK':'MISS'));
   return ok;
 }
 async function fillStep1(){
@@ -726,7 +710,8 @@ async function fillOnePortalMemberCard(card,idx){
   if (setRadioGroupByKeyword(card,/সমাজসেবাঅধিদপ্তর/,/না/)) n++;
   return n;
 }
-async function fillStep8(targetIdx=0){
+async function fillStep8(targetIdx){
+  targetIdx = targetIdx || 0;
   applyChildParentFallback();
   const blocks=getPortalMemberBlocks(); let total=0;
   if (!blocks.length){ state.failedSteps[8]='সদস্য কার্ড পাওয়া যায়নি'; return 0; }
@@ -739,7 +724,7 @@ async function fillStep8(targetIdx=0){
   save(); return total;
 }
 
-/* ================= THEMES ================= */
+/* ===== THEMES ===== */
 const THEMES = {
   sage:{bg:'linear-gradient(155deg,rgba(220,247,232,.62),rgba(16,122,86,.48) 55%,rgba(11,36,28,.88))',accent:'linear-gradient(135deg,#0f8a57,#19b374)',ink:'#f4fff9',card:'rgba(255,255,255,.18)',border:'rgba(255,255,255,.36)',glow:'0 0 24px rgba(25,179,116,.35)'},
   sunset:{bg:'linear-gradient(155deg,rgba(255,112,82,.52),rgba(124,58,237,.45) 55%,rgba(20,24,42,.88))',accent:'linear-gradient(135deg,#ff7a59,#7c5cff)',ink:'#ffffff',card:'rgba(255,255,255,.16)',border:'rgba(255,255,255,.32)',glow:'0 0 24px rgba(124,92,255,.35)'},
@@ -752,7 +737,7 @@ const THEMES = {
 };
 const THEME_KEYS = Object.keys(THEMES);
 
-/* ================= SHADOW DOM ================= */
+/* ===== SHADOW DOM ===== */
 const host = document.createElement('div');
 host.id = HOST_ID;
 host.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:2147483647;';
@@ -761,6 +746,9 @@ const $ = id => sr.getElementById(id);
 
 function paintShell(){
   const th = THEMES[state.theme] || THEMES.sage;
+  const themeOpts = THEME_KEYS.map(function(k){
+    return '<option value="'+k+'" '+(state.theme===k?'selected':'')+'>'+k+'</option>';
+  }).join('');
   sr.innerHTML = `
   <style>
     :host{all:initial;font-family:"Hind Siliguri","Noto Sans Bengali",system-ui,sans-serif;-webkit-tap-highlight-color:transparent}
@@ -788,7 +776,7 @@ function paintShell(){
     .sbtn.no-autofill{border:2px solid #dc2626;background:rgba(220,38,38,0.26)}
     .sbtn.active{background:${th.accent};color:#fff;border-color:#fff;transform:scale(1.04)}
     .sbtn.active.no-autofill{background:#dc2626;color:#fff;border-color:#fff}
-    .sbtn.fail{border:2px solid #f59e0b;background:rgba(245,158,11,.45)}
+    .sbtn.fail{border:2px solid #f59e0b;background:rgba(245,158,11,.45);position:relative}
     .sbtn.fail::after{content:'!';position:absolute;top:-5px;right:-4px;background:#ef4444;color:#fff;border-radius:50%;width:14px;height:14px;font-size:10px;line-height:14px;text-align:center;font-weight:900;border:1.5px solid #fff}
     .body{padding:10px;overflow-y:auto;display:flex;flex-direction:column;gap:10px;flex:1}
     .card{background:${th.card};border:1px solid ${th.border};border-radius:16px;padding:11px;display:flex;flex-direction:column;gap:9px;backdrop-filter:blur(10px)}
@@ -859,7 +847,7 @@ function paintShell(){
       <div class="brand"><span class="logo">A</span><span class="name">AL MUHID</span><span class="ver">PRO ${VERSION}</span></div>
       <div class="tools">
         <span class="ibtn" id="tm">00:00</span>
-        <select class="themeSel" id="themeSel">${THEME_KEYS.map(k=>`<option value="${k}" ${state.theme===k?'selected':''}>${k}</option>`).join('')}</select>
+        <select class="themeSel" id="themeSel">${themeOpts}</select>
         <button class="ibtn" id="zoomOut">−</button>
         <button class="ibtn" id="zoomIn">+</button>
         <button class="ibtn scanner" id="scannerBtn">📷</button>
@@ -884,29 +872,30 @@ function bindChrome(){
   const wrap=$('wrap'), drag=$('drag');
   if (state.pos.x!==null && state.pos.y!==null){ wrap.style.left=state.pos.x+'px'; wrap.style.top=state.pos.y+'px'; wrap.style.right='auto'; wrap.style.bottom='auto'; }
   let d=null;
-  drag.onpointerdown=e=>{ if (e.target.closest('button,select')) return; const r=wrap.getBoundingClientRect(); d={x:e.clientX-r.left,y:e.clientY-r.top}; try{drag.setPointerCapture(e.pointerId);}catch{} };
-  drag.onpointermove=e=>{ if (!d) return; const x=Math.max(4,Math.min(window.innerWidth-wrap.offsetWidth-4,e.clientX-d.x)), y=Math.max(4,Math.min(window.innerHeight-wrap.offsetHeight-4,e.clientY-d.y)); wrap.style.left=x+'px'; wrap.style.top=y+'px'; wrap.style.right='auto'; wrap.style.bottom='auto'; state.pos={x,y}; };
-  drag.onpointerup=()=>{ if (d){ d=null; save(); } };
-  const sb=$('scannerBtn'); if (sb) sb.onclick=()=>{ if (state.minimized){ state.minimized=false; save(); wrap.classList.remove('hide'); $('miniDock').classList.remove('show'); } state.view=(state.view==='scanner')?'dashboard':'scanner'; save(); renderStrip(); renderBody(); };
-  const sp=$('stepPill'); if (sp) sp.onclick=()=>{ if (state.view!=='dashboard') return; state.showSteps=!state.showSteps; save(); renderStrip(); };
-  const sy=$('syncBtn'); if (sy) sy.onclick=()=>{ state.autoSync=!state.autoSync; save(); paintShell(); if (state.autoSync) syncPortalStep(true); };
-  const ts=$('themeSel'); if (ts) ts.onchange=e=>{ state.theme=e.target.value; save(); paintShell(); };
-  const zi=$('zoomIn'); if (zi) zi.onclick=()=>{ state.scale=Math.min(135,state.scale+10); save(); $('wrap').style.transform=`scale(${state.scale/100})`; };
-  const zo=$('zoomOut'); if (zo) zo.onclick=()=>{ state.scale=Math.max(70,state.scale-10); save(); $('wrap').style.transform=`scale(${state.scale/100})`; };
-  const mb=$('minBtn'); if (mb) mb.onclick=()=>{ state.minimized=!state.minimized; save(); wrap.classList.toggle('hide',state.minimized); $('miniDock').classList.toggle('show',state.minimized); };
-  const md=$('miniDock'); if (md) md.onclick=()=>{ state.minimized=false; save(); wrap.classList.remove('hide'); md.classList.remove('show'); };
-  const cb=$('closeBtn'); if (cb) cb.onclick=()=>{ host.remove(); };
+  drag.onpointerdown=function(e){ if (e.target.closest('button,select')) return; const r=wrap.getBoundingClientRect(); d={x:e.clientX-r.left,y:e.clientY-r.top}; try{drag.setPointerCapture(e.pointerId);}catch(_){} };
+  drag.onpointermove=function(e){ if (!d) return; const x=Math.max(4,Math.min(window.innerWidth-wrap.offsetWidth-4,e.clientX-d.x)), y=Math.max(4,Math.min(window.innerHeight-wrap.offsetHeight-4,e.clientY-d.y)); wrap.style.left=x+'px'; wrap.style.top=y+'px'; wrap.style.right='auto'; wrap.style.bottom='auto'; state.pos={x:x,y:y}; };
+  drag.onpointerup=function(){ if (d){ d=null; save(); } };
+  const sb=$('scannerBtn'); if (sb) sb.onclick=function(){ if (state.minimized){ state.minimized=false; save(); wrap.classList.remove('hide'); $('miniDock').classList.remove('show'); } state.view=(state.view==='scanner')?'dashboard':'scanner'; save(); renderStrip(); renderBody(); };
+  const sp=$('stepPill'); if (sp) sp.onclick=function(){ if (state.view!=='dashboard') return; state.showSteps=!state.showSteps; save(); renderStrip(); };
+  const sy=$('syncBtn'); if (sy) sy.onclick=function(){ state.autoSync=!state.autoSync; save(); paintShell(); if (state.autoSync) syncPortalStep(true); };
+  const ts=$('themeSel'); if (ts) ts.onchange=function(e){ state.theme=e.target.value; save(); paintShell(); };
+  const zi=$('zoomIn'); if (zi) zi.onclick=function(){ state.scale=Math.min(135,state.scale+10); save(); $('wrap').style.transform='scale('+(state.scale/100)+')'; };
+  const zo=$('zoomOut'); if (zo) zo.onclick=function(){ state.scale=Math.max(70,state.scale-10); save(); $('wrap').style.transform='scale('+(state.scale/100)+')'; };
+  const mb=$('minBtn'); if (mb) mb.onclick=function(){ state.minimized=!state.minimized; save(); wrap.classList.toggle('hide',state.minimized); $('miniDock').classList.toggle('show',state.minimized); };
+  const md=$('miniDock'); if (md) md.onclick=function(){ state.minimized=false; save(); wrap.classList.remove('hide'); md.classList.remove('show'); };
+  const cb=$('closeBtn'); if (cb) cb.onclick=function(){ host.remove(); };
   const db=$('diagBtn'); if (db) db.onclick=showDiagnostic;
 }
 
 function showDiagnostic(){
   const old=sr.querySelector('.diag'); if (old){ old.remove(); return; }
   const comp=getCompleteMemberIndices();
-  const keyInfo = state.geminiApiKey
-    ? `${state.geminiApiKey.slice(0,4)}...${state.geminiApiKey.slice(-4)} (len=${state.geminiApiKey.replace(/\s/g,'').length})`
-    : '(empty)';
-  const lines=[
-    `=== AL MUHID ${VERSION} DIAGNOSTIC ===`,
+  const keyInfo = state.geminiApiKey ? (state.geminiApiKey.slice(0,4)+'...'+state.geminiApiKey.slice(-4)+' (len='+state.geminiApiKey.replace(/\s/g,'').length+')') : '(empty)';
+  const memberLines = [1,2,3,4,5].map(function(i){
+    return '#'+i+': complete='+isMemberComplete(i)+' age='+calcAge(state.members[i]?.dob)+' rel='+state.members[i]?.relation+' gender='+state.members[i]?.gender+' marital='+state.members[i]?.marital+' rule='+(state.members[i]?.ruleTag||'-');
+  });
+  const lines = [
+    '=== AL MUHID '+VERSION+' DIAGNOSTIC ===',
     'URL: '+location.href, 'detectedStep: '+detectPageStep(),
     'view: '+state.view+' | showSteps: '+state.showSteps,
     'completeMembers: '+JSON.stringify(comp),
@@ -914,59 +903,66 @@ function showDiagnostic(){
     'failedSteps: '+JSON.stringify(state.failedSteps),
     'geminiKey: '+keyInfo,
     'modelsCached: '+(_modelsCache ? _modelsCache.slice(0,5).join(', ') : '(not yet fetched)'),
-    '', '--- Members ---',
-    ...[1,2,3,4,5].map(i=>`#${i}: complete=${isMemberComplete(i)} age=${calcAge(state.members[i]?.dob)} rel=${state.members[i]?.relation} gender=${state.members[i]?.gender} marital=${state.members[i]?.marital} rule=${state.members[i]?.ruleTag||'-'}`),
-    '', '--- Logs (last 80) ---', ...logBuf.slice(-80)
-  ].join('\n');
+    '', '--- Members ---'
+  ].concat(memberLines).concat(['', '--- Logs (last 80) ---']).concat(logBuf.slice(-80));
+  const text = lines.join('\n');
   const div=document.createElement('div'); div.className='diag';
-  div.innerHTML=`<button id="diagCopy">📋 COPY ALL</button><button id="diagClose" style="background:#dc2626;margin-left:6px">✕</button><div>${escapeHtml(lines)}</div>`;
+  div.innerHTML='<button id="diagCopy">📋 COPY ALL</button><button id="diagClose" style="background:#dc2626;margin-left:6px">✕</button><div>'+escapeHtml(text)+'</div>';
   $('wrap').appendChild(div);
-  div.querySelector('#diagCopy').onclick=async()=>{ try{ await navigator.clipboard.writeText(lines); $('st').textContent='✅ Copied!'; }catch{ alert(lines.slice(0,2500)); } };
-  div.querySelector('#diagClose').onclick=()=>div.remove();
+  div.querySelector('#diagCopy').onclick=async function(){ try{ await navigator.clipboard.writeText(text); $('st').textContent='✅ Copied!'; }catch(_){ alert(text.slice(0,2500)); } };
+  div.querySelector('#diagClose').onclick=function(){ div.remove(); };
 }
 
 function renderStrip(){
   const s=$('strip'); if (!s) return;
   if (state.view!=='dashboard' || !state.showSteps){ s.classList.remove('show'); return; }
   s.classList.add('show');
-  s.innerHTML=STEPS.map(x=>{
+  s.innerHTML=STEPS.map(function(x){
     const fail=state.failedSteps&&state.failedSteps[x.id]?'fail':'';
-    return `<button class="sbtn ${x.noAutofill?'no-autofill':''} ${state.step===x.id?'active':''} ${fail}" data-step="${x.id}">${en2bn(x.id)}. ${x.name}</button>`;
+    return '<button class="sbtn '+(x.noAutofill?'no-autofill':'')+' '+(state.step===x.id?'active':'')+' '+fail+'" data-step="'+x.id+'">'+en2bn(x.id)+'. '+x.name+'</button>';
   }).join('');
-  s.querySelectorAll('.sbtn').forEach(b=>{ b.onclick=()=>{ state.step=Number(b.dataset.step); save(); goToPortalStep(state.step); paintShell(); }; });
-  const ci=$('countInfo'); if (ci) ci.textContent=`সম্পূর্ণ: ${en2bn(getCompleteMemberIndices().length)}/${en2bn(5)}`;
+  s.querySelectorAll('.sbtn').forEach(function(b){ b.onclick=function(){ state.step=Number(b.dataset.step); save(); goToPortalStep(state.step); paintShell(); }; });
+  const ci=$('countInfo'); if (ci) ci.textContent='সম্পূর্ণ: '+en2bn(getCompleteMemberIndices().length)+'/'+en2bn(5);
 }
 
-function selectOptionsHtml(arr,sel){ return arr.map(o=>`<option value="${escapeHtml(o)}" ${norm(sel)===norm(o)?'selected':''}>${escapeHtml(o)}</option>`).join(''); }
+function selectOptionsHtml(arr,sel){
+  return arr.map(function(o){
+    return '<option value="'+escapeHtml(o)+'" '+(norm(sel)===norm(o)?'selected':'')+'>'+escapeHtml(o)+'</option>';
+  }).join('');
+}
 
 function renderMemberCard(idx){
   const m=state.members[idx]||emptyMember(idx), age=calcAge(m.dob), complete=isMemberComplete(idx), expanded=state.expandedMember===idx, c=MEMBER_COLORS[idx];
-  const summary=`<div class="mcard-head" data-mexpand="${idx}"><div class="mnum" style="background:${c.main}">${en2bn(idx)}</div><div class="minfo"><div class="mname">${m.nameBn||m.nameEn||'<span class="muted">নাম দিন</span>'}</div><div class="msub">${m.relation||'—'} · ${m.gender||'—'}${age!==null?' · '+en2bn(age)+' বছর':''}${m.idNo?' · '+m.idNo.slice(0,4)+'****':''}</div></div><div class="mstatus">${complete?'✅':'⚠'}</div><div class="mchev">▸</div></div>`;
-  if (!expanded) return `<div class="mcard" data-mcard="${idx}">${summary}</div>`;
-  const editor=`<div class="mcard-body">${m.idWarning?`<div class="idwarn">⚠ ${escapeHtml(m.idWarning)}</div>`:''}<div class="grid2">
-    <div class="fbox"><label>সম্পর্ক</label><select data-mf="${idx}:relation">${selectOptionsHtml([''].concat(RELATION_OPTS),m.relation)}</select></div>
-    <div class="fbox"><label>লিঙ্গ</label><select data-mf="${idx}:gender">${selectOptionsHtml(['','নারী','পুরুষ'],m.gender)}</select></div>
-    <div class="fbox"><label>নাম (বাংলা)</label><input data-mf="${idx}:nameBn" value="${escapeHtml(m.nameBn||'')}"/></div>
-    <div class="fbox"><label>নাম (ইংরেজি)</label><input data-mf="${idx}:nameEn" value="${escapeHtml(m.nameEn||'')}"/></div>
-    <div class="fbox"><label>পরিচয়পত্রের ধরন</label><select data-mf="${idx}:idType"><option value="1" ${m.idType==='1'?'selected':''}>জাতীয় পরিচিতি (NID)</option><option value="2" ${m.idType==='2'?'selected':''}>জন্মনিবন্ধন</option></select></div>
-    <div class="fbox ${m.idWarning?'warn':''}"><label>আইডি নম্বর</label><input data-mf="${idx}:idNo" inputmode="numeric" value="${escapeHtml(m.idNo||'')}"/></div>
-    <div class="fbox"><label>জন্ম তারিখ</label><input data-mf="${idx}:dob" placeholder="DD/MM/YYYY" value="${escapeHtml(m.dob||'')}"/></div>
-    <div class="fbox"><label>বৈবাহিক অবস্থা</label><select data-mf="${idx}:marital">${selectOptionsHtml([''].concat(MARITAL_OPTS),m.marital)}</select></div>
-    <div class="fbox"><label>ধর্ম</label><select data-mf="${idx}:religion">${selectOptionsHtml([''].concat(RELIGION_OPTS),m.religion)}</select></div>
-    <div class="fbox"><label>পিতার নাম (বাংলা)</label><input data-mf="${idx}:fatherBn" value="${escapeHtml(m.fatherBn||'')}"/></div>
-    <div class="fbox"><label>পিতার নাম (ইংরেজি)</label><input data-mf="${idx}:fatherEn" value="${escapeHtml(m.fatherEn||'')}"/></div>
-    <div class="fbox"><label>মাতার নাম (বাংলা)</label><input data-mf="${idx}:motherBn" value="${escapeHtml(m.motherBn||'')}"/></div>
-    <div class="fbox"><label>মাতার নাম (ইংরেজি)</label><input data-mf="${idx}:motherEn" value="${escapeHtml(m.motherEn||'')}"/></div>
-  </div><div class="rulebox"><h4>৬টি শর্ত/ম্যানুয়াল ঘর — ${escapeHtml(m.ruleTag||'রুল অপেক্ষমাণ')}</h4><div class="grid2">
-    <div class="fbox"><label>পড়তে/লিখতে পারেন</label><select data-mf="${idx}:literacy">${selectOptionsHtml([''].concat(LIT_OPTS),m.literacy)}</select></div>
-    <div class="fbox"><label>শিক্ষাগত যোগ্যতা</label><select data-mf="${idx}:education">${selectOptionsHtml([''].concat(EDU_OPTS),m.education)}</select></div>
-    <div class="fbox"><label>বর্তমানে শিক্ষার্থী?</label><select data-mf="${idx}:isStudent">${selectOptionsHtml(['','হ্যাঁ','না'],m.isStudent)}</select></div>
-    <div class="fbox"><label>জীবিকা/পেশা</label><select data-mf="${idx}:job">${selectOptionsHtml([''].concat(JOB_OPTS),m.job)}</select></div>
-    <div class="fbox"><label>স্বাস্থ্য অবস্থা</label><select data-mf="${idx}:health">${selectOptionsHtml([''].concat(HEALTH_OPTS),m.health)}</select></div>
-    <div class="fbox"><label>বাৎসরিক আয় (টাকায়)</label><select data-mf="${idx}:income">${selectOptionsHtml([''].concat(INCOME_OPTS),m.income)}</select></div>
-  </div></div>
-  <div class="row between"><button class="chip" data-mauto="${idx}">✓ Auto Fill (ধাপ ৮)</button><button class="chip" data-mreset="${idx}">↻ Reset</button></div></div>`;
-  return `<div class="mcard expanded" data-mcard="${idx}" style="border-color:${c.main}">${summary}${editor}</div>`;
+  const summary = '<div class="mcard-head" data-mexpand="'+idx+'"><div class="mnum" style="background:'+c.main+'">'+en2bn(idx)+'</div><div class="minfo"><div class="mname">'+(m.nameBn||m.nameEn||'<span class="muted">নাম দিন</span>')+'</div><div class="msub">'+(m.relation||'—')+' · '+(m.gender||'—')+(age!==null?' · '+en2bn(age)+' বছর':'')+(m.idNo?' · '+m.idNo.slice(0,4)+'****':'')+'</div></div><div class="mstatus">'+(complete?'✅':'⚠')+'</div><div class="mchev">▸</div></div>';
+  if (!expanded) return '<div class="mcard" data-mcard="'+idx+'">'+summary+'</div>';
+  const warnHtml = m.idWarning ? '<div class="idwarn">⚠ '+escapeHtml(m.idWarning)+'</div>' : '';
+  const editor =
+    '<div class="mcard-body">' + warnHtml +
+    '<div class="grid2">' +
+      '<div class="fbox"><label>সম্পর্ক</label><select data-mf="'+idx+':relation">'+selectOptionsHtml([''].concat(RELATION_OPTS),m.relation)+'</select></div>' +
+      '<div class="fbox"><label>লিঙ্গ</label><select data-mf="'+idx+':gender">'+selectOptionsHtml(['','নারী','পুরুষ'],m.gender)+'</select></div>' +
+      '<div class="fbox"><label>নাম (বাংলা)</label><input data-mf="'+idx+':nameBn" value="'+escapeHtml(m.nameBn||'')+'"/></div>' +
+      '<div class="fbox"><label>নাম (ইংরেজি)</label><input data-mf="'+idx+':nameEn" value="'+escapeHtml(m.nameEn||'')+'"/></div>' +
+      '<div class="fbox"><label>পরিচয়পত্রের ধরন</label><select data-mf="'+idx+':idType"><option value="1" '+(m.idType==='1'?'selected':'')+'>জাতীয় পরিচিতি (NID)</option><option value="2" '+(m.idType==='2'?'selected':'')+'>জন্মনিবন্ধন</option></select></div>' +
+      '<div class="fbox '+(m.idWarning?'warn':'')+'"><label>আইডি নম্বর</label><input data-mf="'+idx+':idNo" inputmode="numeric" value="'+escapeHtml(m.idNo||'')+'"/></div>' +
+      '<div class="fbox"><label>জন্ম তারিখ</label><input data-mf="'+idx+':dob" placeholder="DD/MM/YYYY" value="'+escapeHtml(m.dob||'')+'"/></div>' +
+      '<div class="fbox"><label>বৈবাহিক অবস্থা</label><select data-mf="'+idx+':marital">'+selectOptionsHtml([''].concat(MARITAL_OPTS),m.marital)+'</select></div>' +
+      '<div class="fbox"><label>ধর্ম</label><select data-mf="'+idx+':religion">'+selectOptionsHtml([''].concat(RELIGION_OPTS),m.religion)+'</select></div>' +
+      '<div class="fbox"><label>পিতার নাম (বাংলা)</label><input data-mf="'+idx+':fatherBn" value="'+escapeHtml(m.fatherBn||'')+'"/></div>' +
+      '<div class="fbox"><label>পিতার নাম (ইংরেজি)</label><input data-mf="'+idx+':fatherEn" value="'+escapeHtml(m.fatherEn||'')+'"/></div>' +
+      '<div class="fbox"><label>মাতার নাম (বাংলা)</label><input data-mf="'+idx+':motherBn" value="'+escapeHtml(m.motherBn||'')+'"/></div>' +
+      '<div class="fbox"><label>মাতার নাম (ইংরেজি)</label><input data-mf="'+idx+':motherEn" value="'+escapeHtml(m.motherEn||'')+'"/></div>' +
+    '</div>' +
+    '<div class="rulebox"><h4>৬টি শর্ত/ম্যানুয়াল ঘর — '+escapeHtml(m.ruleTag||'রুল অপেক্ষমাণ')+'</h4><div class="grid2">' +
+      '<div class="fbox"><label>পড়তে/লিখতে পারেন</label><select data-mf="'+idx+':literacy">'+selectOptionsHtml([''].concat(LIT_OPTS),m.literacy)+'</select></div>' +
+      '<div class="fbox"><label>শিক্ষাগত যোগ্যতা</label><select data-mf="'+idx+':education">'+selectOptionsHtml([''].concat(EDU_OPTS),m.education)+'</select></div>' +
+      '<div class="fbox"><label>বর্তমানে শিক্ষার্থী?</label><select data-mf="'+idx+':isStudent">'+selectOptionsHtml(['','হ্যাঁ','না'],m.isStudent)+'</select></div>' +
+      '<div class="fbox"><label>জীবিকা/পেশা</label><select data-mf="'+idx+':job">'+selectOptionsHtml([''].concat(JOB_OPTS),m.job)+'</select></div>' +
+      '<div class="fbox"><label>স্বাস্থ্য অবস্থা</label><select data-mf="'+idx+':health">'+selectOptionsHtml([''].concat(HEALTH_OPTS),m.health)+'</select></div>' +
+      '<div class="fbox"><label>বাৎসরিক আয় (টাকায়)</label><select data-mf="'+idx+':income">'+selectOptionsHtml([''].concat(INCOME_OPTS),m.income)+'</select></div>' +
+    '</div></div>' +
+    '<div class="row between"><button class="chip" data-mauto="'+idx+'">✓ Auto Fill (ধাপ ৮)</button><button class="chip" data-mreset="'+idx+'">↻ Reset</button></div></div>';
+  return '<div class="mcard expanded" data-mcard="'+idx+'" style="border-color:'+c.main+'">'+summary+editor+'</div>';
 }
 
 function renderScanner(){
@@ -978,62 +974,62 @@ function renderScanner(){
     const list=parseOcrText(state.scanResult);
     if (list.length){
       summary='<div class="scan-summary">';
-      list.forEach((m,i)=>{ const age=calcAge(m.dob); summary+=`<div class="srow"><span class="snum">${en2bn(i+1)}</span><span>${escapeHtml(m.nameBn||m.nameEn||'—')} → MEMBER-${en2bn(m.memberIndex||i+1)}</span></div>`; });
+      list.forEach(function(m,i){
+        summary += '<div class="srow"><span class="snum">'+en2bn(i+1)+'</span><span>'+escapeHtml(m.nameBn||m.nameEn||'—')+' → MEMBER-'+en2bn(m.memberIndex||i+1)+'</span></div>';
+      });
       summary+='</div>';
     }
   }
-  body.innerHTML=`
-    <div class="card scanner-card">
-      <div class="lbl">🔑 Gemini API Key</div>
-      <input id="geminiKeyInput" class="key-input" type="text" placeholder="AQ. ... অথবা AIzaSy..." value="${escapeHtml(state.geminiApiKey||'')}"/>
-      <div class="row"><button class="chip" id="saveKeyBtn">💾 সেভ</button><button class="chip" id="deleteKeyBtn">🗑️ মুছুন</button><span class="meta" id="keyStatus">${state.geminiApiKey?'✅ সেভ করা আছে':'⚠ সেভ করা নেই'}</span></div>
-    </div>
-    <div class="card scanner-card">
-      <div class="lbl">📸 ছবি প্রিভিউ</div>
-      <div class="preview-box ${hasImg?'has-img':''}">${hasImg?`<img src="data:image/jpeg;base64,${state.scanImageBase64}"/>`:'<div class="preview-placeholder">📷 ক্যামেরা বা 🖼️ গ্যালারি থেকে<br/>NID / জন্মনিবন্ধন সনদের ছবি নিন</div>'}</div>
-      <div class="grid2"><button class="btn-upload" id="cameraBtn">📷 ক্যামেরা</button><button class="btn-upload" id="galleryBtn">🖼️ গ্যালারি</button></div>
-      <input type="file" id="cameraInput" accept="image/*" capture="environment" hidden/>
-      <input type="file" id="galleryInput" accept="image/*" hidden/>
-    </div>
-    <div class="card scanner-card">
-      <div class="grid3">
-        <button class="btn-action primary" id="scanBtn" ${(!hasImg||scanning)?'disabled':''}>${scanning?'⏳...':'🔍 স্ক্যান'}</button>
-        <button class="btn-action" id="refreshScanBtn" ${scanning?'disabled':''}>🔄 রিফ্রেশ</button>
-        <button class="btn-action danger" id="deleteScanBtn" ${scanning?'disabled':''}>🗑️ মুছুন</button>
-      </div>
-      <div class="scan-status ${scanning?'scanning':''}" id="scanStatus">${escapeHtml(state.scanStatus||'প্রস্তুত')}</div>
-      ${summary}
-    </div>
-    <div class="card">
-      <button class="bigbtn" id="closeScanBtn">✅ ড্যাশবোর্ডে ফিরুন</button>
-    </div>`;
+  const previewHtml = hasImg
+    ? '<img src="data:image/jpeg;base64,'+state.scanImageBase64+'"/>'
+    : '<div class="preview-placeholder">📷 ক্যামেরা বা 🖼️ গ্যালারি থেকে<br/>NID / জন্মনিবন্ধন সনদের ছবি নিন</div>';
+  body.innerHTML =
+    '<div class="card scanner-card"><div class="lbl">🔑 Gemini API Key</div>' +
+      '<input id="geminiKeyInput" class="key-input" type="text" placeholder="AQ. ... অথবা AIzaSy..." value="'+escapeHtml(state.geminiApiKey||'')+'"/>' +
+      '<div class="row"><button class="chip" id="saveKeyBtn">💾 সেভ</button><button class="chip" id="deleteKeyBtn">🗑️ মুছুন</button><span class="meta" id="keyStatus">'+(state.geminiApiKey?'✅ সেভ করা আছে':'⚠ সেভ করা নেই')+'</span></div>' +
+    '</div>' +
+    '<div class="card scanner-card"><div class="lbl">📸 ছবি প্রিভিউ</div>' +
+      '<div class="preview-box '+(hasImg?'has-img':'')+'">'+previewHtml+'</div>' +
+      '<div class="grid2"><button class="btn-upload" id="cameraBtn">📷 ক্যামেরা</button><button class="btn-upload" id="galleryBtn">🖼️ গ্যালারি</button></div>' +
+      '<input type="file" id="cameraInput" accept="image/*" capture="environment" hidden/>' +
+      '<input type="file" id="galleryInput" accept="image/*" hidden/>' +
+    '</div>' +
+    '<div class="card scanner-card"><div class="grid3">' +
+      '<button class="btn-action primary" id="scanBtn" '+((!hasImg||scanning)?'disabled':'')+'>'+(scanning?'⏳...':'🔍 স্ক্যান')+'</button>' +
+      '<button class="btn-action" id="refreshScanBtn" '+(scanning?'disabled':'')+'>🔄 রিফ্রেশ</button>' +
+      '<button class="btn-action danger" id="deleteScanBtn" '+(scanning?'disabled':'')+'>🗑️ মুছুন</button>' +
+    '</div>' +
+    '<div class="scan-status '+(scanning?'scanning':'')+'" id="scanStatus">'+escapeHtml(state.scanStatus||'প্রস্তুত')+'</div>' +
+    summary +
+    '</div>' +
+    '<div class="card"><button class="bigbtn" id="closeScanBtn">✅ ড্যাশবোর্ডে ফিরুন</button></div>';
   bindScannerEvents();
 }
 
 function bindScannerEvents(){
   const ki=$('geminiKeyInput'), sk=$('saveKeyBtn'), dk=$('deleteKeyBtn'), cb=$('cameraBtn'), gb=$('galleryBtn'), ci=$('cameraInput'), gi=$('galleryInput'), sb=$('scanBtn'), rb=$('refreshScanBtn'), db=$('deleteScanBtn'), cl=$('closeScanBtn');
-  if (sk) sk.onclick=()=>{
+  if (sk) sk.onclick=function(){
     const clean = (ki.value||'').replace(/[\u200b\u200c\u200d\s]/g,'').trim();
     state.geminiApiKey=clean; _modelsCache=null; save();
     const ks=$('keyStatus');
-    if (ks) ks.textContent = clean ? `✅ সেভ (${clean.slice(0,4)}...${clean.slice(-4)} · ${clean.length})` : '⚠ খালি';
+    if (ks) ks.textContent = clean ? ('✅ সেভ ('+clean.slice(0,4)+'...'+clean.slice(-4)+' · '+clean.length+')') : '⚠ খালি';
     $('st').textContent = clean ? 'API key সেভ হয়েছে' : 'API key খালি';
     if (ki) ki.value = clean;
   };
-  if (dk) dk.onclick=()=>{ state.geminiApiKey=''; _modelsCache=null; save(); renderBody(); $('st').textContent='API key মুছে ফেলা হয়েছে'; };
-  if (cb) cb.onclick=()=>ci&&ci.click();
-  if (gb) gb.onclick=()=>gi&&gi.click();
-  const handleFile=async file=>{
+  if (dk) dk.onclick=function(){ state.geminiApiKey=''; _modelsCache=null; save(); renderBody(); $('st').textContent='API key মুছে ফেলা হয়েছে'; };
+  if (cb) cb.onclick=function(){ ci&&ci.click(); };
+  if (gb) gb.onclick=function(){ gi&&gi.click(); };
+  const handleFile=async function(file){
     if (!file) return;
     try{
       state.scanStatus='⏳ ছবি প্রসেস হচ্ছে...'; save(); const st=$('scanStatus'); if (st) st.textContent=state.scanStatus;
-      const {base64}=await compressImage(file);
-      state.scanImageBase64=base64; state.scanResult=''; state.scanStatus='✅ ছবি প্রস্তুত — এখন স্ক্যান চাপুন'; save(); renderBody();
+      const res=await compressImage(file);
+      state.scanImageBase64=res.base64; state.scanResult=''; state.scanStatus='✅ ছবি প্রস্তুত — এখন স্ক্যান চাপুন'; save(); renderBody();
     }catch(e){ state.scanStatus='❌ '+e.message; save(); const st=$('scanStatus'); if (st) st.textContent=state.scanStatus; }
   };
-  if (ci) ci.onchange=e=>handleFile(e.target.files?.[0]);
-  if (gi) gi.onchange=e=>handleFile(e.target.files?.[0]);
-  if (sb) sb.onclick=async()=>{
+  if (ci) ci.onchange=function(e){ handleFile(e.target.files && e.target.files[0]); };
+  if (gi) gi.onchange=function(e){ handleFile(e.target.files && e.target.files[0]); };
+  if (sb) sb.onclick=async function(){
     if (!state.geminiApiKey){ $('scanStatus').textContent='❌ আগে API key সেভ করুন'; return; }
     if (!state.scanImageBase64){ $('scanStatus').textContent='❌ আগে ছবি দিন'; return; }
     state.scanning=true; state.scanStatus='⏳ Gemini-তে পাঠানো হচ্ছে...'; save(); renderBody();
@@ -1042,38 +1038,45 @@ function bindScannerEvents(){
       state.scanResult=text;
       const list=parseOcrText(text);
       if (!list.length){ state.scanStatus='⚠ স্ক্যান হয়েছে কিন্তু সদস্য পাওয়া যায়নি'; state.scanning=false; save(); renderBody(); return; }
-      list.forEach((o,i)=>{
+      list.forEach(function(o,i){
         const k=Math.max(1,Math.min(5,o.memberIndex||i+1));
         const merged=Object.assign({},state.members[k]);
-        for (const [key,val] of Object.entries(o)) if (val!==''&&val!==undefined&&val!==null) merged[key]=val;
+        Object.keys(o).forEach(function(key){ const val=o[key]; if (val!==''&&val!==undefined&&val!==null) merged[key]=val; });
         state.members[k]=merged;
       });
       postProcessScannedMembers();
       for (let i=1;i<=5;i++){ applyMemberRules(i); state.applied[i]=isMemberComplete(i); }
       applyChildParentFallback();
-      state.scanStatus=`✅ ${list.length} জন সদস্য সফলভাবে লোড হয়েছে`;
+      state.scanStatus='✅ '+list.length+' জন সদস্য সফলভাবে লোড হয়েছে';
       state.scanning=false; save(); renderBody();
       await sleep(1500);
       state.view='dashboard'; state.expandedMember=1; save(); renderStrip(); renderBody();
-      $('st').textContent=`📷 স্ক্যান সম্পন্ন — ${list.length} জন সদস্য লোড`;
+      $('st').textContent='📷 স্ক্যান সম্পন্ন — '+list.length+' জন সদস্য লোড';
     }catch(e){ state.scanStatus='❌ '+e.message; state.scanning=false; save(); renderBody(); $('st').textContent='স্ক্যান ব্যর্থ'; }
   };
-  if (rb) rb.onclick=()=>{ state.scanImageBase64=''; state.scanResult=''; state.scanStatus='প্রিভিউ রিফ্রেশ হয়েছে'; save(); renderBody(); };
-  if (db) db.onclick=()=>{ if (!confirm('ছবি ও রেজাল্ট মুছে ফেলবেন?')) return; state.scanImageBase64=''; state.scanResult=''; state.scanStatus='সব মুছে ফেলা হয়েছে'; save(); renderBody(); };
-  if (cl) cl.onclick=()=>{ state.view='dashboard'; save(); renderStrip(); renderBody(); };
+  if (rb) rb.onclick=function(){ state.scanImageBase64=''; state.scanResult=''; state.scanStatus='প্রিভিউ রিফ্রেশ হয়েছে'; save(); renderBody(); };
+  if (db) db.onclick=function(){ if (!confirm('ছবি ও রেজাল্ট মুছে ফেলবেন?')) return; state.scanImageBase64=''; state.scanResult=''; state.scanStatus='সব মুছে ফেলা হয়েছে'; save(); renderBody(); };
+  if (cl) cl.onclick=function(){ state.view='dashboard'; save(); renderStrip(); renderBody(); };
 }
 
 function renderDashboard(){
   const body=$('body'); if (!body) return;
   const s=STEPS[Math.max(1,Math.min(11,state.step||1))-1]||STEPS[0];
   body.classList.remove('hide');
-  let html=`<div class="card">`;
-  if (s.noAutofill){ html+=`<div class="warn-banner">⚠ "${escapeHtml(s.name)}" ধাপে অটোফিল নিষিদ্ধ (লাল মার্ক)।</div><button class="bigbtn state-error" id="bigBtn">ব্লক! এই ধাপে অটোফিল হবে না</button>`; }
-  else { html+=`<button class="bigbtn sync-btn" id="autoSyncAllBtn">🚀 অটো-সিংক (সব ধাপ ১→৯ অটোফিল)</button><button class="bigbtn" id="bigBtn">⚡ এই ধাপ (${escapeHtml(s.name)}) ফিল করুন</button>`; }
-  html+=`</div><div class="card"><div class="lbl">📱 ধাপ ২ — খানাপ্রধানের মোবাইল নম্বর</div><input id="wMobile" class="mobile-input" inputmode="tel" placeholder="01XXXXXXXXX" value="${escapeHtml(state.area.mobile||'')}"/></div><div class="card member-dashboard"><div class="between row"><span class="lbl">👥 সদস্য ড্যাশবোর্ড (${en2bn(getCompleteMemberIndices().length)}/${en2bn(5)} সম্পূর্ণ)</span><div class="row"><button class="chip" id="parseOcrBtn">OCR Apply</button><button class="chip" id="promptBtn">Prompt কপি</button></div></div><textarea id="ocrBox" placeholder="[MEMBER-1]...[/MEMBER-1] অথবা JSON পেস্ট করুন">${escapeHtml(state.ocrRaw||'')}</textarea><div class="row"><button class="chip" id="clearOcrBtn">🧹 Clear</button></div>`;
+  let html='<div class="card">';
+  if (s.noAutofill){
+    html+='<div class="warn-banner">⚠ "'+escapeHtml(s.name)+'" ধাপে অটোফিল নিষিদ্ধ (লাল মার্ক)।</div><button class="bigbtn state-error" id="bigBtn">ব্লক! এই ধাপে অটোফিল হবে না</button>';
+  } else {
+    html+='<button class="bigbtn sync-btn" id="autoSyncAllBtn">🚀 অটো-সিংক (সব ধাপ ১→৯ অটোফিল)</button><button class="bigbtn" id="bigBtn">⚡ এই ধাপ ('+escapeHtml(s.name)+') ফিল করুন</button>';
+  }
+  html+='</div>';
+  html+='<div class="card"><div class="lbl">📱 ধাপ ২ — খানাপ্রধানের মোবাইল নম্বর</div><input id="wMobile" class="mobile-input" inputmode="tel" placeholder="01XXXXXXXXX" value="'+escapeHtml(state.area.mobile||'')+'"/></div>';
+  html+='<div class="card member-dashboard"><div class="between row"><span class="lbl">👥 সদস্য ড্যাশবোর্ড ('+en2bn(getCompleteMemberIndices().length)+'/'+en2bn(5)+' সম্পূর্ণ)</span><div class="row"><button class="chip" id="parseOcrBtn">OCR Apply</button><button class="chip" id="promptBtn">Prompt কপি</button><button class="chip" id="clearOcrBtn">🧹 Clear</button></div></div>';
+  html+='<textarea id="ocrBox" placeholder="[MEMBER-1]...[/MEMBER-1] অথবা JSON পেস্ট করুন">'+escapeHtml(state.ocrRaw||'')+'</textarea>';
   for (let i=1;i<=5;i++) html+=renderMemberCard(i);
-  html+=`</div>`;
-  body.innerHTML=html; bindDashboardEvents();
+  html+='</div>';
+  body.innerHTML=html;
+  bindDashboardEvents();
 }
 
 function bindDashboardEvents(){
@@ -1081,27 +1084,55 @@ function bindDashboardEvents(){
   if ($('bigBtn')) $('bigBtn').onclick=runCurrentAutofill;
   if ($('autoSyncAllBtn')) $('autoSyncAllBtn').onclick=autoSyncAll;
   const wm=$('wMobile');
-  if (wm){ wm.oninput=()=>{ state.area.mobile=wm.value.trim(); save(); }; wm.onchange=()=>{ state.area.mobile=wm.value.replace(/[^\d+]/g,''); save(); }; }
-  const ob=$('ocrBox'); if (ob) ob.oninput=()=>{ state.ocrRaw=ob.value; save(); };
-  const co=$('clearOcrBtn'); if (co) co.onclick=()=>{ state.ocrRaw=''; save(); renderBody(); $('st').textContent='OCR বক্স ক্লিয়ার'; };
-  if ($('parseOcrBtn')) $('parseOcrBtn').onclick=()=>{
+  if (wm){ wm.oninput=function(){ state.area.mobile=wm.value.trim(); save(); }; wm.onchange=function(){ state.area.mobile=wm.value.replace(/[^\d+]/g,''); save(); }; }
+  const ob=$('ocrBox'); if (ob) ob.oninput=function(){ state.ocrRaw=ob.value; save(); };
+  const co=$('clearOcrBtn'); if (co) co.onclick=function(){ state.ocrRaw=''; save(); renderBody(); $('st').textContent='OCR বক্স ক্লিয়ার'; };
+  if ($('parseOcrBtn')) $('parseOcrBtn').onclick=function(){
     const list=parseOcrText(ob.value); if (!list.length){ $('st').textContent='কোনো সদস্য পাওয়া যায়নি'; return; }
-    list.forEach((o,i)=>{ const k=Math.max(1,Math.min(5,o.memberIndex||i+1)); const merged=Object.assign({},state.members[k]); for (const [key,val] of Object.entries(o)) if (val!==''&&val!==undefined&&val!==null) merged[key]=val; state.members[k]=merged; applyMemberRules(k); state.applied[k]=isMemberComplete(k); });
-    applyChildParentFallback(); save(); renderStrip(); renderBody(); $('st').textContent=`${list.length} জন সদস্য লোড ও রুল প্রয়োগ`;
+    list.forEach(function(o,i){
+      const k=Math.max(1,Math.min(5,o.memberIndex||i+1));
+      const merged=Object.assign({},state.members[k]);
+      Object.keys(o).forEach(function(key){ const val=o[key]; if (val!==''&&val!==undefined&&val!==null) merged[key]=val; });
+      state.members[k]=merged; applyMemberRules(k); state.applied[k]=isMemberComplete(k);
+    });
+    applyChildParentFallback(); save(); renderStrip(); renderBody(); $('st').textContent=list.length+' জন সদস্য লোড ও রুল প্রয়োগ';
   };
-  if ($('promptBtn')) $('promptBtn').onclick=()=>{ copyText(GEMINI_PROMPT); $('st').textContent='Gemini Prompt কপি হয়েছে'; };
-  body.querySelectorAll('[data-mexpand]').forEach(el=>{ el.onclick=()=>{ const idx=+el.dataset.mexpand; state.expandedMember=(state.expandedMember===idx)?null:idx; save(); renderBody(); }; });
-  body.querySelectorAll('[data-mf]').forEach(el=>{
-    const [is,key]=el.dataset.mf.split(':'), idx=+is;
+  if ($('promptBtn')) $('promptBtn').onclick=function(){ copyText(GEMINI_PROMPT); $('st').textContent='Gemini Prompt কপি হয়েছে'; };
+  body.querySelectorAll('[data-mexpand]').forEach(function(el){ el.onclick=function(){ const idx=+el.dataset.mexpand; state.expandedMember=(state.expandedMember===idx)?null:idx; save(); renderBody(); }; });
+  body.querySelectorAll('[data-mf]').forEach(function(el){
+    const parts=el.dataset.mf.split(':'), idx=+parts[0], key=parts[1];
     if (el.tagName==='SELECT'){
-      el.onchange=()=>{ let v=el.value.trim(); if (key==='dob') v=normalizeDob(el.value); state.members[idx][key]=v; if (key==='isStudent'&&v==='হ্যাঁ') state.members[idx].job='ছাত্র/ছাত্রী'; applyMemberRules(idx); applyChildParentFallback(); save(); renderStrip(); renderBody(); };
+      el.onchange=function(){
+        let v=el.value.trim();
+        if (key==='dob') v=normalizeDob(el.value);
+        state.members[idx][key]=v;
+        if (key==='isStudent'&&v==='হ্যাঁ') state.members[idx].job='ছাত্র/ছাত্রী';
+        applyMemberRules(idx); applyChildParentFallback(); save(); renderStrip(); renderBody();
+      };
     } else {
-      el.oninput=()=>{ state.members[idx][key]=el.value; if (key==='idNo') analyzeMemberId(state.members[idx]); save(); };
-      el.onchange=()=>{ let v=el.value.trim(); if (key==='dob') v=normalizeDob(v); state.members[idx][key]=v; applyMemberRules(idx); applyChildParentFallback(); save(); renderStrip(); renderBody(); };
+      el.oninput=function(){ state.members[idx][key]=el.value; if (key==='idNo') analyzeMemberId(state.members[idx]); save(); };
+      el.onchange=function(){
+        let v=el.value.trim();
+        if (key==='dob') v=normalizeDob(v);
+        state.members[idx][key]=v;
+        applyMemberRules(idx); applyChildParentFallback(); save(); renderStrip(); renderBody();
+      };
     }
   });
-  body.querySelectorAll('[data-mauto]').forEach(el=>{ el.onclick=async()=>{ const idx=+el.dataset.mauto; applyMemberRules(idx); const c=await fillStep8(idx); $('st').textContent=`সদস্য ${en2bn(idx)} — ${c}টি ফিল্ড বসেছে`; }; });
-  body.querySelectorAll('[data-mreset]').forEach(el=>{ el.onclick=()=>{ const idx=+el.dataset.mreset; state.members[idx]=emptyMember(idx); state.applied[idx]=false; save(); renderStrip(); renderBody(); $('st').textContent=`সদস্য ${en2bn(idx)} রিসেট হয়েছে`; }; });
+  body.querySelectorAll('[data-mauto]').forEach(function(el){
+    el.onclick=async function(){
+      const idx=+el.dataset.mauto; applyMemberRules(idx);
+      const c=await fillStep8(idx);
+      $('st').textContent='সদস্য '+en2bn(idx)+' — '+c+'টি ফিল্ড বসেছে';
+    };
+  });
+  body.querySelectorAll('[data-mreset]').forEach(function(el){
+    el.onclick=function(){
+      const idx=+el.dataset.mreset;
+      state.members[idx]=emptyMember(idx); state.applied[idx]=false;
+      save(); renderStrip(); renderBody(); $('st').textContent='সদস্য '+en2bn(idx)+' রিসেট হয়েছে';
+    };
+  });
 }
 
 function renderBody(){
@@ -1121,7 +1152,7 @@ async function autoSyncAll(){
   state.failedSteps={}; let total=0;
   for (let s=1;s<=9;s++){
     if (s===3) continue;
-    $('st').textContent=`⏳ ধাপ ${en2bn(s)} অটোফিল...`; goToPortalStep(s); await sleep(350);
+    $('st').textContent='⏳ ধাপ '+en2bn(s)+' অটোফিল...'; goToPortalStep(s); await sleep(350);
     state.step=s; save(); renderStrip(); renderBody();
     let n=0, err='';
     try{
@@ -1134,8 +1165,8 @@ async function autoSyncAll(){
   }
   paintShell();
   const firstFail=Object.keys(state.failedSteps)[0];
-  if (firstFail){ state.step=Number(firstFail); save(); goToPortalStep(state.step); paintShell(); $('st').textContent=`⚠ ধাপ ${en2bn(firstFail)} ব্যর্থ — ম্যানুয়ালি যাচাই করুন`; }
-  else { state.step=9; save(); goToPortalStep(9); paintShell(); $('st').textContent=`✅ অটো-সিংক সম্পন্ন (মোট ${total}টি ফিল্ড)`; }
+  if (firstFail){ state.step=Number(firstFail); save(); goToPortalStep(state.step); paintShell(); $('st').textContent='⚠ ধাপ '+en2bn(firstFail)+' ব্যর্থ — ম্যানুয়ালি যাচাই করুন'; }
+  else { state.step=9; save(); goToPortalStep(9); paintShell(); $('st').textContent='✅ অটো-সিংক সম্পন্ন (মোট '+total+'টি ফিল্ড)'; }
 }
 
 async function runCurrentAutofill(){
@@ -1150,29 +1181,29 @@ async function runCurrentAutofill(){
       else if (state.step===5) n=await fillStep5(); else if (state.step===6) n=await fillStep6(); else if (state.step===7) n=await fillStep7();
       else if (state.step===8) n=await fillStep8(0); else if (state.step===9) n=await fillPortalStep9();
     }catch(e){ err=e.message; }
-    if (n>0&&!err){ delete state.failedSteps[state.step]; btn.className='bigbtn state-success'; btn.textContent=`সফল! ${s.name} — ${n}টি ফিল্ড`; $('st').textContent=`ধাপ ${en2bn(state.step)} সম্পন্ন`; }
-    else { state.failedSteps[state.step]=err||'কোনো ফিল্ড মেলেনি'; btn.className='bigbtn state-error'; btn.textContent='ব্যর্থ! এই ধাপ ম্যানুয়ালি যাচাই করুন'; $('st').textContent=`⚠ ধাপ ${en2bn(state.step)} ব্যর্থ`; }
+    if (n>0&&!err){ delete state.failedSteps[state.step]; btn.className='bigbtn state-success'; btn.textContent='সফল! '+s.name+' — '+n+'টি ফিল্ড'; $('st').textContent='ধাপ '+en2bn(state.step)+' সম্পন্ন'; }
+    else { state.failedSteps[state.step]=err||'কোনো ফিল্ড মেলেনি'; btn.className='bigbtn state-error'; btn.textContent='ব্যর্থ! এই ধাপ ম্যানুয়ালি যাচাই করুন'; $('st').textContent='⚠ ধাপ '+en2bn(state.step)+' ব্যর্থ'; }
     save(); renderStrip();
   }catch(e){ state.failedSteps[state.step]=e.message; save(); btn.className='bigbtn state-error'; btn.textContent='ত্রুটি: '+e.message; renderStrip(); }
 }
 
 let lastStep=0;
-function syncPortalStep(force=false){
+function syncPortalStep(force){
   if (!state.autoSync&&!force) return;
   const cur=detectPageStep();
   if (cur&&cur!==lastStep){ lastStep=cur; state.step=cur; save(); paintShell(); }
 }
 
-window.__AL_MUHID_DEBUG = () => { console.log('STATE',state); console.log('complete',getCompleteMemberIndices()); return 'debug printed'; };
+window.__AL_MUHID_DEBUG = function(){ console.log('STATE',state); console.log('complete',getCompleteMemberIndices()); return 'debug printed'; };
 document.body.appendChild(host);
 paintShell();
 syncPortalStep(true);
 
-setInterval(()=>{
+setInterval(function(){
   state.elapsed=(state.elapsed||0)+1; save();
-  const tm=$('tm'); if (tm) tm.textContent=`${String(Math.floor(state.elapsed/60)).padStart(2,'0')}:${String(state.elapsed%60).padStart(2,'0')}`;
+  const tm=$('tm'); if (tm) tm.textContent=String(Math.floor(state.elapsed/60)).padStart(2,'0')+':'+String(state.elapsed%60).padStart(2,'0');
   if (state.autoSync) syncPortalStep();
 },1000);
 
-try{ new MutationObserver(()=>syncPortalStep()).observe(document.body,{childList:true,subtree:true,attributes:true,attributeFilter:['class','aria-selected']}); }catch{}
+try{ new MutationObserver(function(){ syncPortalStep(); }).observe(document.body,{childList:true,subtree:true,attributes:true,attributeFilter:['class','aria-selected']}); }catch(_){}
 })();

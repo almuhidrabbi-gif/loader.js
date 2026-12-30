@@ -4,7 +4,7 @@
 const HOST_ID = 'al-muhid-pro-host';
 if (document.getElementById(HOST_ID)) return;
 
-const VERSION = 'v7.7';
+const VERSION = 'v7.8';
 const STORAGE_KEY = 'al_muhid_pro_v73';
 const OLD_KEY = 'al_muhid_pro_v74';
 
@@ -70,7 +70,7 @@ function emptyMember(idx){
 
 const DEFAULTS = {
   step:1, activeMember:1, expandedMember:null, theme:'sage', scale:100, minimized:false, autoSync:true,
-  elapsed:0, pos:{x:null,y:null}, view:'dashboard', showSteps:false,
+  elapsed:0, pos:{x:null,y:null}, view:'dashboard', showSteps:false, showAddrSet:true,
   geminiApiKey:'', scanImageBase64:'', scanResult:'', scanStatus:'', scanning:false,
   area:{div:'ময়মনসিংহ',dist:'ময়মনসিংহ',areaType:'উপজেলা',upazila:'গৌরীপুর',subLoc:'গৌরীপুর',
     pourashava:'GAURIPUR PAURASHAVA',ward:'ওয়ার্ড নং ০২',post:'2270',village:'',
@@ -291,7 +291,6 @@ function compressImage(file){
   });
 }
 
-/* ===== Gemini API v7.7: Vision-capable filter + robust fallback ===== */
 let _modelsCache = null;
 let _workingModel = null;
 function _isVisionCapableModel(name){
@@ -430,7 +429,6 @@ function postProcessScannedMembers(){
   state.members=newM;
 }
 
-/* ===== PORTAL ENGINE ===== */
 function detectPageStep(){
   const active=document.querySelector('.family-card-form-step--active');
   if (active){ const all=[...document.querySelectorAll('.family-card-form-step')]; const idx=all.indexOf(active)+1; if (idx>=1&&idx<=11) return idx; }
@@ -610,7 +608,6 @@ function clickCheckboxByLabel(container,regex){
   return false;
 }
 
-/* ===== STEP FILLERS ===== */
 async function trySetField(root,regs,val,key,tried){
   if (val===undefined||val===null||val===''){ if (tried) tried.push(key+':EMPTY'); return false; }
   let ok=await setFieldByLabel(root,regs,val);
@@ -649,13 +646,49 @@ async function fillStep2(){
 }
 async function fillStep4(){
   const root=getActiveFormRoot(), a=state.area; let n=0; const tried=[];
-  for (const [re,val,key] of [[/বিভাগ/,a.div,'বিভাগ'],[/^জেলা/,a.dist,'জেলা'],[/এলাকারধরন/,a.areaType,'এলাকা'],[/^উপজেলা/,a.upazila,'উপজেলা'],[/সাবলোকেশন/,a.subLoc,'সাব'],[/^পৌরসভা/,a.pourashava,'পৌরসভা'],[/ওয়ার্ড|ওয়ার্ড/,a.ward,'ওয়ার্ড']]){
-    if (await trySetField(root,[re],val,key,tried)) n++; await sleep(160);
+  const fillAll=async function(regexList,value,key){
+    if (!value){ tried.push(key+':EMPTY'); return 0; }
+    const regs=regexList.map(function(r){ return r instanceof RegExp?r:new RegExp(r,'i'); });
+    let count=0;
+    const wraps=[...root.querySelectorAll('.v-input, .keyboard-datepicker')];
+    for (const wrap of wraps){
+      if (wrap.classList.contains('v-input--radio-group')) continue;
+      const label=getLabelOfWrap(wrap); if (!label) continue;
+      const nn=norm(label);
+      if (!regs.some(function(r){ return r.test(nn)||r.test(label); })) continue;
+      const input=wrap.querySelector('input:not([type="hidden"]):not([type="radio"]):not([type="checkbox"]), textarea');
+      if (!input) continue;
+      const isSelect=wrap.classList.contains('v-select')||wrap.classList.contains('v-autocomplete');
+      let ok=false;
+      if (isSelect){
+        ok=await selectVuetifyOptionByWrap(wrap,String(value));
+        if (!ok){
+          const alts=[bn2en(String(value)), String(value).replace(/^ওয়ার্ড\s*(নং)?\s*/,''), String(value).replace(/ওয়ার্ড\s*নং\s*/,'')];
+          for (const alt of alts){ if (alt&&alt!==String(value)&&await selectVuetifyOptionByWrap(wrap,alt)){ ok=true; break; } }
+        }
+      } else {
+        ok=setNativeValue(input,value);
+      }
+      if (ok) count++;
+    }
+    tried.push(key+':'+count);
+    return count;
+  };
+  n += await fillAll([/ওয়ার্ড|ওয়ার্ড|\bward\b/i], a.ward, 'ward'); await sleep(180);
+  n += await fillAll([/পোস্ট\s*কোড|\bpost\s*code\b/i], a.post, 'post'); await sleep(150);
+  n += await fillAll([/গ্রাম|বাড়ি|রোড|ব্লক|সেকশন|\bvillage\b/i], a.village, 'village'); await sleep(150);
+  for (const [re,val,key] of [
+    [/বিভাগ|\bdivision\b/i, a.div, 'div'],
+    [/^জেলা|\bdistrict\b/i, a.dist, 'dist'],
+    [/এলাকার\s*ধরন|\barea\s*type\b/i, a.areaType, 'area'],
+    [/^উপজেলা|\bupazila\b/i, a.upazila, 'upazila'],
+    [/সাব\s*লোকেশন|\bsub\s*location\b/i, a.subLoc, 'subLoc'],
+    [/^পৌরসভা|\bpourashava\b/i, a.pourashava, 'pourashava']
+  ]){
+    n += await fillAll([re], val, key); await sleep(150);
   }
-  if (await trySetField(root,[/পোস্টকোড/],a.post,'পোস্ট',tried)) n++;
-  if (await trySetField(root,[/গ্রাম|বাড়ি|রোড|ব্লক|সেকশন/],a.village,'গ্রাম',tried)) n++;
-  if (a.sameAddress && clickCheckboxByLabel(root,/তথ্যসংগ্রহেরঠিকানাএকই/)) n++;
-  dlog('step4:',tried.join(' | '));
+  if (a.sameAddress && clickCheckboxByLabel(root, /তথ্যসংগ্রহেরঠিকানাএকই|same\s*address/i)) n++;
+  dlog('step4:', tried.join(' | '));
   if (n===0) state.failedSteps[4]='ফিল্ড মেলেনি ['+tried.join(',')+']';
   return n;
 }
@@ -764,7 +797,6 @@ async function fillStep8(targetIdx){
   save(); return total;
 }
 
-/* ===== THEMES ===== */
 const THEMES = {
   sage:{bg:'linear-gradient(155deg,rgba(220,247,232,.62),rgba(16,122,86,.48) 55%,rgba(11,36,28,.88))',accent:'linear-gradient(135deg,#0f8a57,#19b374)',ink:'#f4fff9',card:'rgba(255,255,255,.18)',border:'rgba(255,255,255,.36)',glow:'0 0 24px rgba(25,179,116,.35)'},
   sunset:{bg:'linear-gradient(155deg,rgba(255,112,82,.52),rgba(124,58,237,.45) 55%,rgba(20,24,42,.88))',accent:'linear-gradient(135deg,#ff7a59,#7c5cff)',ink:'#ffffff',card:'rgba(255,255,255,.16)',border:'rgba(255,255,255,.32)',glow:'0 0 24px rgba(124,92,255,.35)'},
@@ -777,7 +809,6 @@ const THEMES = {
 };
 const THEME_KEYS = Object.keys(THEMES);
 
-/* ===== SHADOW DOM ===== */
 const host = document.createElement('div');
 host.id = HOST_ID;
 host.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:2147483647;';
@@ -793,7 +824,7 @@ function paintShell(){
   <style>
     :host{all:initial;font-family:"Hind Siliguri","Noto Sans Bengali",system-ui,sans-serif;-webkit-tap-highlight-color:transparent}
     *{box-sizing:border-box}
-    .wrap{position:fixed;right:12px;bottom:12px;width:460px;max-width:calc(100vw - 16px);max-height:92vh;display:flex;flex-direction:column;pointer-events:auto;transform:scale(${state.scale/100});transform-origin:bottom right;color:${th.ink};background:${th.bg};backdrop-filter:blur(24px) saturate(180%);-webkit-backdrop-filter:blur(24px) saturate(180%);border:1.5px solid ${th.border};border-radius:26px;box-shadow:0 24px 64px rgba(0,0,0,0.5),0 0 0 1px rgba(255,255,255,0.08),inset 0 1px 0 rgba(255,255,255,0.55),inset 0 -1px 0 rgba(0,0,0,0.2),${th.glow};overflow:hidden;transition:transform .15s ease}
+    .wrap{position:fixed;right:12px;bottom:12px;width:460px;max-width:calc(100vw - 16px);max-height:calc(100vh - 24px);display:flex;flex-direction:column;pointer-events:auto;transform:scale(${state.scale/100});transform-origin:bottom right;color:${th.ink};background:${th.bg};backdrop-filter:blur(24px) saturate(180%);-webkit-backdrop-filter:blur(24px) saturate(180%);border:1.5px solid ${th.border};border-radius:26px;box-shadow:0 24px 64px rgba(0,0,0,0.5),0 0 0 1px rgba(255,255,255,0.08),inset 0 1px 0 rgba(255,255,255,0.55),inset 0 -1px 0 rgba(0,0,0,0.2),${th.glow};overflow:hidden;transition:transform .15s ease}
     .hdr{display:flex;align-items:center;justify-content:space-between;gap:4px;padding:9px 11px;background:linear-gradient(180deg,rgba(255,255,255,0.18) 0%,rgba(255,255,255,0.06) 100%);border-bottom:1px solid ${th.border};cursor:grab;touch-action:none;user-select:none;backdrop-filter:blur(20px) saturate(180%);-webkit-backdrop-filter:blur(20px) saturate(180%);flex-wrap:wrap}
     .brand{display:flex;align-items:center;gap:6px;flex-shrink:0}
     .brand .logo{width:28px;height:28px;border-radius:50%;background:${th.accent};display:flex;align-items:center;justify-content:center;font-weight:900;font-size:13px;box-shadow:0 6px 16px rgba(0,0,0,0.35),inset 0 1px 0 rgba(255,255,255,0.45);color:#fff}
@@ -825,7 +856,7 @@ function paintShell(){
     .sbtn.fail{border:2px solid #f59e0b;background:rgba(245,158,11,.45);position:relative;animation:pulseAmber 1.5s infinite}
     @keyframes pulseAmber{0%,100%{box-shadow:0 0 0 0 rgba(245,158,11,0.5)}50%{box-shadow:0 0 0 6px rgba(245,158,11,0)}}
     .sbtn.fail::after{content:'!';position:absolute;top:-5px;right:-4px;background:#ef4444;color:#fff;border-radius:50%;width:14px;height:14px;font-size:10px;line-height:14px;text-align:center;font-weight:900;border:1.5px solid #fff}
-    .body{padding:11px;overflow-y:auto;display:flex;flex-direction:column;gap:10px;flex:1}
+    .body{padding:11px;overflow-y:auto;display:flex;flex-direction:column;gap:10px;flex:1;min-height:0}
     .body::-webkit-scrollbar{width:6px}
     .body::-webkit-scrollbar-track{background:rgba(0,0,0,0.1);border-radius:3px}
     .body::-webkit-scrollbar-thumb{background:rgba(255,255,255,0.25);border-radius:3px}
@@ -924,6 +955,7 @@ function paintShell(){
         <button class="ibtn scanner" id="scannerBtn">📷</button>
         <button class="ibtn ${state.autoSync?'on':''}" id="syncBtn">🔄</button>
         <button class="ibtn" id="diagBtn">🔍</button>
+        <button class="ibtn" id="reloadPageBtn" title="পেজ রিফ্রেশ">⟳</button>
         <button class="ibtn" id="minBtn">—</button>
         <button class="ibtn" id="closeBtn">✕</button>
       </div>
@@ -941,7 +973,25 @@ function paintShell(){
 
 function bindChrome(){
   const wrap=$('wrap'), drag=$('drag');
-  if (state.pos.x!==null && state.pos.y!==null){ wrap.style.left=state.pos.x+'px'; wrap.style.top=state.pos.y+'px'; wrap.style.right='auto'; wrap.style.bottom='auto'; }
+  if (state.pos.x!==null && state.pos.y!==null){
+    const maxX = Math.max(4, window.innerWidth - wrap.offsetWidth - 4);
+    const maxY = Math.max(4, window.innerHeight - wrap.offsetHeight - 4);
+    const x = Math.max(4, Math.min(maxX, state.pos.x));
+    const y = Math.max(4, Math.min(maxY, state.pos.y));
+    wrap.style.left=x+'px'; wrap.style.top=y+'px'; wrap.style.right='auto'; wrap.style.bottom='auto';
+    state.pos={x:x,y:y}; save();
+  }
+  window.addEventListener('resize', function(){
+    try{
+      if (state.minimized) return;
+      const r=wrap.getBoundingClientRect();
+      if (r.right>window.innerWidth||r.bottom>window.innerHeight||r.left<0||r.top<0){
+        wrap.style.left='auto'; wrap.style.top='auto';
+        wrap.style.right='12px'; wrap.style.bottom='12px';
+        state.pos={x:null,y:null}; save();
+      }
+    }catch(_){}
+  });
   let d=null;
   drag.onpointerdown=function(e){ if (e.target.closest('button,select')) return; const r=wrap.getBoundingClientRect(); d={x:e.clientX-r.left,y:e.clientY-r.top}; try{drag.setPointerCapture(e.pointerId);}catch(_){} };
   drag.onpointermove=function(e){ if (!d) return; const x=Math.max(4,Math.min(window.innerWidth-wrap.offsetWidth-4,e.clientX-d.x)), y=Math.max(4,Math.min(window.innerHeight-wrap.offsetHeight-4,e.clientY-d.y)); wrap.style.left=x+'px'; wrap.style.top=y+'px'; wrap.style.right='auto'; wrap.style.bottom='auto'; state.pos={x:x,y:y}; };
@@ -956,6 +1006,7 @@ function bindChrome(){
   const md=$('miniDock'); if (md) md.onclick=function(){ state.minimized=false; save(); wrap.classList.remove('hide'); md.classList.remove('show'); };
   const cb=$('closeBtn'); if (cb) cb.onclick=function(){ host.remove(); };
   const db=$('diagBtn'); if (db) db.onclick=showDiagnostic;
+  const rlb=$('reloadPageBtn'); if (rlb) rlb.onclick=function(){ if (confirm('সম্পূর্ণ পেজ রিফ্রেশ করবেন? আপনার সদস্য ডেটা ও API key সেভ থাকবে।')) { save(); location.reload(); } };
 }
 
 function showDiagnostic(){
@@ -968,7 +1019,7 @@ function showDiagnostic(){
   const lines = [
     '=== AL MUHID '+VERSION+' DIAGNOSTIC ===',
     'URL: '+location.href, 'detectedStep: '+detectPageStep(),
-    'view: '+state.view+' | showSteps: '+state.showSteps,
+    'view: '+state.view+' | showSteps: '+state.showSteps+' | showAddrSet: '+state.showAddrSet,
     'completeMembers: '+JSON.stringify(comp),
     'portalBlocks: '+getPortalMemberBlocks().length,
     'failedSteps: '+JSON.stringify(state.failedSteps),
@@ -1144,6 +1195,22 @@ function renderDashboard(){
   }
   html+='</div>';
   html+='<div class="card"><div class="lbl">📱 ধাপ ২ — খানাপ্রধানের মোবাইল নম্বর</div><input id="wMobile" class="mobile-input" inputmode="tel" placeholder="01XXXXXXXXX" value="'+escapeHtml(state.area.mobile||'')+'"/></div>';
+  html+='<div class="card"><div class="between row"><span class="lbl">📋 ঠিকানা ও ক্রাইটেরিয়া</span><button class="chip" id="toggleAddrSet">'+(state.showAddrSet?'▴ লুকান':'▾ দেখান')+'</button></div>';
+  if (state.showAddrSet){
+    html+='<div class="grid2">';
+    html+='<div class="fbox"><label>ওয়ার্ড নং</label><input id="cWard" value="'+escapeHtml(state.area.ward||'')+'"/></div>';
+    html+='<div class="fbox"><label>বাড়ি নং / গ্রাম</label><input id="cVillage" value="'+escapeHtml(state.area.village||'')+'"/></div>';
+    html+='<div class="fbox"><label>পোস্ট কোড</label><input id="cPost" value="'+escapeHtml(state.area.post||'')+'"/></div>';
+    html+='<div class="fbox"><label>বিভাগ</label><input id="cDiv" value="'+escapeHtml(state.area.div||'')+'"/></div>';
+    html+='<div class="fbox"><label>জেলা</label><input id="cDist" value="'+escapeHtml(state.area.dist||'')+'"/></div>';
+    html+='<div class="fbox"><label>উপজেলা</label><input id="cUpazila" value="'+escapeHtml(state.area.upazila||'')+'"/></div>';
+    html+='<div class="fbox"><label>সাব লোকেশন</label><input id="cSubLoc" value="'+escapeHtml(state.area.subLoc||'')+'"/></div>';
+    html+='<div class="fbox"><label>পৌরসভা</label><input id="cPourashava" value="'+escapeHtml(state.area.pourashava||'')+'"/></div>';
+    html+='<div class="fbox"><label>ব্যাংক</label><input id="cBank" value="'+escapeHtml(state.area.bank||'')+'"/></div>';
+    html+='<div class="fbox"><label>শাখা</label><input id="cBranch" value="'+escapeHtml(state.area.branch||'')+'"/></div>';
+    html+='</div>';
+  }
+  html+='</div>';
   html+='<div class="card member-dashboard"><div class="between row"><span class="lbl">👥 সদস্য ড্যাশবোর্ড ('+en2bn(getCompleteMemberIndices().length)+'/'+en2bn(5)+' সম্পূর্ণ)</span><div class="row"><button class="chip" id="parseOcrBtn">OCR Apply</button><button class="chip" id="promptBtn">Prompt কপি</button><button class="chip" id="clearOcrBtn">🧹 Clear</button></div></div>';
   html+='<textarea id="ocrBox" placeholder="[MEMBER-1]...[/MEMBER-1] অথবা JSON পেস্ট করুন">'+escapeHtml(state.ocrRaw||'')+'</textarea>';
   for (let i=1;i<=5;i++) html+=renderMemberCard(i);
@@ -1171,6 +1238,17 @@ function bindDashboardEvents(){
     applyChildParentFallback(); save(); renderStrip(); renderBody(); $('st').textContent=list.length+' জন সদস্য লোড ও রুল প্রয়োগ';
   };
   if ($('promptBtn')) $('promptBtn').onclick=function(){ copyText(GEMINI_PROMPT); $('st').textContent='Gemini Prompt কপি হয়েছে'; };
+  const tgAdd=$('toggleAddrSet');
+  if (tgAdd) tgAdd.onclick=function(){ state.showAddrSet=!state.showAddrSet; save(); renderBody(); };
+  const bindArea=function(id,key){
+    const el=$(id); if (!el) return;
+    el.oninput=function(){ state.area[key]=el.value; save(); };
+    el.onchange=function(){ state.area[key]=el.value.trim(); save(); };
+  };
+  bindArea('cWard','ward'); bindArea('cVillage','village'); bindArea('cPost','post');
+  bindArea('cDiv','div'); bindArea('cDist','dist'); bindArea('cUpazila','upazila');
+  bindArea('cSubLoc','subLoc'); bindArea('cPourashava','pourashava');
+  bindArea('cBank','bank'); bindArea('cBranch','branch');
   body.querySelectorAll('[data-mexpand]').forEach(function(el){ el.onclick=function(){ const idx=+el.dataset.mexpand; state.expandedMember=(state.expandedMember===idx)?null:idx; save(); renderBody(); }; });
   body.querySelectorAll('[data-mf]').forEach(function(el){
     const parts=el.dataset.mf.split(':'), idx=+parts[0], key=parts[1];

@@ -4,7 +4,6 @@
 const HOST_ID = 'al-muhid-pro-host';
 if (document.getElementById(HOST_ID)) return;
 
-const VERSION = 'v7.8';
 const STORAGE_KEY = 'al_muhid_pro_v72';
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const bn2en = s => String(s || '').replace(/[০-৯]/g, d => '০১২৩৪৫৬৭৮৯'.indexOf(d));
@@ -14,7 +13,6 @@ const norm = s => String(s || '').normalize('NFC')
   .replace(/[০-৯]/g, d => '0123456789'['০১২৩৪৫৬৭৮৯'.indexOf(d)])
   .replace(/[\s\-–—_:：|।,\(\)\/\.\*]+/g, '').toLowerCase();
 const spaceNorm = s => String(s || '').replace(/\s+/g, ' ').trim();
-const escapeHtml = s => String(s || '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 
 const STEPS = [
   {id:1,name:'যাচাইকরণ',noAutofill:false,tab:'0'},
@@ -31,8 +29,10 @@ const STEPS = [
 ];
 
 const MEMBER_COLORS = {
-  1:{main:'#2563eb',tint:'#eff6ff'}, 2:{main:'#059669',tint:'#ecfdf5'},
-  3:{main:'#7c3aed',tint:'#f5f3ff'}, 4:{main:'#d97706',tint:'#fffbeb'},
+  1:{main:'#2563eb',tint:'#eff6ff'},
+  2:{main:'#059669',tint:'#ecfdf5'},
+  3:{main:'#7c3aed',tint:'#f5f3ff'},
+  4:{main:'#d97706',tint:'#fffbeb'},
   5:{main:'#db2777',tint:'#fdf2f8'}
 };
 
@@ -56,14 +56,15 @@ const RELATION_OPTS = ['নিজ','স্বামী','স্ত্রী','�
 const MARITAL_OPTS = ['বিবাহিত','অবিবাহিত','বিধবা','বিপত্নীক','তালাকপ্রাপ্ত'];
 const RELIGION_OPTS = ['ইসলাম','হিন্দু','বৌদ্ধ','খ্রিষ্টান','অন্যান্য'];
 
-const GEMINI_PROMPT = 'তুমি বাংলাদেশের NID ও জন্মনিবন্ধন সনদের OCR ডেটা এক্সট্রাক্টর।\nছবিতে সকল সদস্যের জন্য হুবহু নিচের ফরম্যাটে আউটপুট দাও:\n[MEMBER-1]\nসম্পর্ক: নিজ/স্বামী/স্ত্রী/পুত্র/কন্যা/পিতা/মাতা/...\nনাম (বাংলা): ...\nনাম (ইংরেজি): ...\nপিতা (বাংলা): ...\nপিতা (ইংরেজি): ...\nমাতা (বাংলা): ...\nমাতা (ইংরেজি): ...\nলিঙ্গ: নারী/পুরুষ\nবৈবাহিক অবস্থা: বিবাহিত/অবিবাহিত/...\nধর্ম: ইসলাম/হিন্দু/...\nজন্ম তারিখ: DD/MM/YYYY\nনম্বরের ধরন: NID / জন্ম নিবন্ধন\nনম্বর: ...\n[/MEMBER-1]\nনিয়ম: বাংলা-ইংরেজি নাম মেশাবে না, জন্ম তারিখ DD/MM/YYYY, নম্বর স্পেস ছাড়া ১০–১৭ ডিজিট, না থাকলে ফাঁকা রাখবে।\nআইডিতে না থাকলে ট্রান্সলেট করে লিখবে,নাম এনালাইসিস করে লিঙ্গ নির্ধারণ হবে, সদস্য গুলোর মদ্যে বয়সে বড় নারী সদস্য MEMBER 1 হিসেবে সিলেক্ট হবে এবং তার বৈবাহিক অবস্থা বিবাহিত হবে,নারী ধর্ম ইসলাম হবে,Member 1 এর থেকে বয়সে বড় সদস্য কে স্বামী হিসেবে Member 2 তে সিলেক্ট হবে এবং বিবাহিত হবে , বাকি সদস্যদের তাদের সন্তান হিসেবে অবিবাহিত সিলেক্ট করা হবে, যদি জন্মনিবন্ধন এ সন্তানের পিতামাতার নাম উল্লেখ্য না থাকে তবে MEMBER 1&2 কে মাতাপিতা ধার্য করে নাম কপি করবে,,অনেক ছবি অস্পষ্ট থাকতে পারে উন্নত স্ক্যান প্রযুক্তি ব্যবহার করে সকল সদস্যদের তথ্য দেয়ার চেস্টা করবে।';
-
 function emptyMember(idx){
   const m = {relation:'',nameBn:'',nameEn:'',idType:'1',idNo:'',dob:'',gender:'',
     marital:'',religion:'',fatherBn:'',fatherEn:'',motherBn:'',motherEn:'',
     literacy:'',education:'',isStudent:'',job:'',health:'',income:'',ruleTag:'',idWarning:''};
   if (idx === 1){
-    m.relation = 'নিজ'; m.gender = 'নারী'; m.marital = 'বিবাহিত'; m.religion = 'ইসলাম';
+    m.relation = 'নিজ';
+    m.gender = 'নারী';
+    m.marital = 'বিবাহিত';
+    m.religion = 'ইসলাম';
   }
   return m;
 }
@@ -71,10 +72,8 @@ function emptyMember(idx){
 const DEFAULTS = {
   step:1, activeMember:1, expandedMember:null, theme:'sage', scale:100, minimized:false, autoSync:true,
   elapsed:0, pos:{x:null,y:null},
-  scannerHidden:false, stepsHidden:false, membersHidden:false,
-  geminiApiKey:'', scanImageBase64:'', scanResult:'', scanStatus:'', scanning:false,
   area:{div:'ময়মনসিংহ',dist:'ময়মনসিংহ',areaType:'উপজেলা',upazila:'গৌরীপুর',subLoc:'গৌরীপুর',
-    pourashava:'GAURIPUR PAURASHAVA',wardNo:'০২',post:'2270',village:'',houseNo:'',
+    pourashava:'GAURIPUR PAURASHAVA',ward:'ওয়ার্ড নং ০২',post:'2270',village:'',
     bank:'সোনালী ব্যাংক',branch:'গৌরীপুর শাখা',mobile:'',sameAddress:true},
   step5:{social:'না',mfs:'বিকাশ',abroadMale:'০',abroadFemale:'০',abroadThird:'০'},
   step7:{ethnicity:'না',residence:'জেলা পৌরসভা',landOwnership:'নিজস্ব',spouseEdu:'স্বামী নেই',
@@ -99,6 +98,7 @@ function mergeDeep(base, ext){
 }
 let state = mergeDeep(DEFAULTS, (()=>{try{return JSON.parse(localStorage.getItem(STORAGE_KEY)||'null');}catch{return null;}})());
 if (!state.members) state.members = DEFAULTS.members;
+if (!state.expandedMember && state.expandedMember !== null) state.expandedMember = null;
 const save = ()=>{try{localStorage.setItem(STORAGE_KEY, JSON.stringify(state));}catch{}};
 const copyText = t=>{
   try{navigator.clipboard?.writeText(t);return;}catch{}
@@ -147,23 +147,34 @@ function analyzeMemberId(m){
 function applyMemberRules(idx){
   const m = state.members[idx];
   if (!m) return;
+  
+  // ⭐ Member 1 defaults - only if empty
   if (idx === 1){
     if (!m.relation) m.relation = 'নিজ';
     if (!m.gender) m.gender = 'নারী';
     if (!m.marital) m.marital = 'বিবাহিত';
     if (!m.religion) m.religion = 'ইসলাম';
   }
-  if (idx > 1 && /স্বামী|স্ত্রী/.test(m.relation || '')){ m.marital = 'বিবাহিত'; }
+  
+  // ⭐ Spouse relation forces বিবাহিত
+  if (idx > 1 && /স্বামী|স্ত্রী/.test(m.relation || '')){
+    m.marital = 'বিবাহিত';
+  }
+  
   analyzeMemberId(m);
   const age = calcAge(m.dob);
   if (age !== null){
     if (age < 5){
       m.education='নিরক্ষর/কোনো শিক্ষা প্রতিষ্ঠানে যায়নি';
-      m.literacy='কোনোটিই পারেন না'; m.isStudent='না';
-      m.job='প্রযোজ্য নয় (শিশুদের ক্ষেত্রে)'; m.health='সম্পূর্ণ অক্ষম';
-      m.income='0'; m.ruleTag='বয়স <৫ (১নং শর্ত)';
+      m.literacy='কোনোটিই পারেন না';
+      m.isStudent='না';
+      m.job='প্রযোজ্য নয় (শিশুদের ক্ষেত্রে)';
+      m.health='সম্পূর্ণ অক্ষম';
+      m.income='0';
+      m.ruleTag='বয়স <৫ (১নং শর্ত)';
     } else if (age > 30){
-      m.isStudent='না'; m.health='কর্মক্ষম';
+      m.isStudent='না';
+      m.health='কর্মক্ষম';
       if (!m.literacy) m.literacy='পড়তে ও লিখতে পারেন';
       if (!m.education) m.education='এসএসসি / দাখিল / ও-লেভেল';
       if (!m.job) m.job = (m.gender==='নারী')?'গৃহিণী':'ব্যবসা';
@@ -180,7 +191,9 @@ function applyMemberRules(idx){
       if (!m.income) m.income='0';
       m.ruleTag='সাধারণ';
     }
-  } else { m.ruleTag='DOB অপেক্ষমাণ'; }
+  } else {
+    m.ruleTag='DOB অপেক্ষমাণ';
+  }
 }
 
 function isMemberComplete(idx){
@@ -292,212 +305,7 @@ function parseOcrText(raw){
       };
     });
   }
-  try {
-    const jm = txt.match(/\{[\s\S]*\}/);
-    if (jm){ const j=JSON.parse(jm[0]), arr=Array.isArray(j)?j:[j]; return arr; }
-  } catch {}
   return [];
-}
-
-/* ================= GEMINI SCANNER ================= */
-function compressImage(file){
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = e => {
-      const img = new Image();
-      img.onload = () => {
-        const MAX=1600; let w=img.width, h=img.height;
-        if (w>MAX){ h=h*MAX/w; w=MAX; } if (h>MAX){ w=w*MAX/h; h=MAX; }
-        const cv=document.createElement('canvas'); cv.width=w; cv.height=h;
-        cv.getContext('2d').drawImage(img,0,0,w,h);
-        const dataUrl=cv.toDataURL('image/jpeg',0.85);
-        resolve({base64:dataUrl.split(',')[1], previewUrl:dataUrl});
-      };
-      img.onerror = () => reject(new Error('ছবি পড়া যায়নি'));
-      img.src = e.target.result;
-    };
-    reader.onerror = () => reject(new Error('ফাইল পড়া যায়নি'));
-    reader.readAsDataURL(file);
-  });
-}
-
-let _modelsCache = null;
-let _workingModel = null;
-function _isVisionCapableModel(name){
-  const n = String(name||'').toLowerCase();
-  if (!n.startsWith('gemini-')) return false;
-  if (n.includes('tts') || n.includes('audio') || n.includes('embedding') || n.includes('aqa')) return false;
-  if (n.includes('gemma')) return false;
-  if (n.includes('learnlm')) return false;
-  if (n.endsWith('-image') || n.includes('-image-')) return false;
-  return true;
-}
-async function discoverModels(apiKey){
-  if (_modelsCache && _modelsCache.length) return _modelsCache;
-  try{
-    const res = await fetch('https://generativelanguage.googleapis.com/v1beta/models', {
-      headers: { 'x-goog-api-key': apiKey }
-    });
-    if (!res.ok) throw new Error('ListModels HTTP ' + res.status);
-    const data = await res.json();
-    const usable = (data.models || [])
-      .filter(m => (m.supportedGenerationMethods || []).includes('generateContent'))
-      .map(m => m.name.replace(/^models\//, ''))
-      .filter(_isVisionCapableModel);
-    const score = (m) => {
-      const s = m.toLowerCase();
-      if (s === 'gemini-2.5-flash') return 1;
-      if (s === 'gemini-3-flash-preview') return 2;
-      if (s === 'gemini-2.0-flash') return 3;
-      if (s === 'gemini-flash-latest') return 4;
-      if (s === 'gemini-2.0-flash-exp') return 5;
-      if (s === 'gemini-2.5-pro') return 6;
-      if (s === 'gemini-pro-latest') return 7;
-      if (s === 'gemini-1.5-flash-latest' || s === 'gemini-1.5-flash') return 8;
-      if (s === 'gemini-1.5-pro-latest' || s === 'gemini-1.5-pro') return 9;
-      if (s.includes('flash') && !s.includes('thinking')) return 10;
-      if (s.includes('pro')) return 11;
-      return 99;
-    };
-    usable.sort((a,b)=>score(a)-score(b));
-    if (usable.length > 0) _modelsCache = usable;
-    dlog('Discovered models (filtered):', usable.slice(0,10).join(', '));
-    return usable;
-  }catch(e){
-    dlog('discoverModels err:', e.message);
-    return [];
-  }
-}
-
-async function callGeminiVision(base64){
-  const rawKey = String(state.geminiApiKey || '').replace(/[\u200b\u200c\u200d\s]/g, '').trim();
-  if (!rawKey) throw new Error('আগে API key সেভ করুন');
-  if (rawKey.length < 30) throw new Error('API key অসম্পূর্ণ — পুরো কী পেস্ট করুন');
-
-  const discovered = await discoverModels(rawKey);
-  const fallback = [
-    'gemini-2.5-flash','gemini-3-flash-preview','gemini-2.0-flash','gemini-flash-latest',
-    'gemini-2.0-flash-exp','gemini-2.5-pro','gemini-pro-latest','gemini-1.5-flash-latest'
-  ];
-  const tried = new Set();
-  const candidates = [];
-  if (_workingModel && !tried.has(_workingModel)) { candidates.push(_workingModel); tried.add(_workingModel); }
-  for (const m of discovered.concat(fallback)){
-    if (!tried.has(m)) { tried.add(m); candidates.push(m); }
-  }
-  if (!candidates.length) throw new Error('কোনো generateContent মডেল পাওয়া যায়নি');
-
-  let lastErr = null;
-  for (const model of candidates){
-    try{
-      dlog('Gemini try:', model);
-      const res = await fetch('https://generativelanguage.googleapis.com/v1beta/models/'+model+':generateContent', {
-        method:'POST',
-        headers:{ 'Content-Type':'application/json', 'x-goog-api-key': rawKey },
-        body: JSON.stringify({
-          contents:[{ parts:[{text:GEMINI_PROMPT},{inline_data:{mime_type:'image/jpeg',data:base64}}] }],
-          generationConfig:{temperature:0.2,maxOutputTokens:8192}
-        })
-      });
-      if (!res.ok){
-        const eb = await res.text().catch(()=> '');
-        let msg = eb.slice(0,250);
-        try { const j = JSON.parse(eb); if (j.error && j.error.message) msg = j.error.message; } catch {}
-        const status = res.status;
-        if (status === 401 || status === 403 || /API key not valid/i.test(msg)) {
-          throw new Error('HTTP ' + status + ': ' + msg);
-        }
-        if (status === 404 || status === 400 || /not found|not supported|not enabled|modality|invalid argument/i.test(msg)) {
-          dlog('Model skipped (' + model + '):', msg);
-          lastErr = new Error('HTTP ' + status + ': ' + msg);
-          continue;
-        }
-        throw new Error('HTTP ' + status + ': ' + msg);
-      }
-      const data = await res.json();
-      const text = data && data.candidates && data.candidates[0] && data.candidates[0].content && data.candidates[0].content.parts && data.candidates[0].content.parts[0] && data.candidates[0].content.parts[0].text;
-      if (!text) throw new Error('AI থেকে খালি রেসপন্স');
-      _workingModel = model;
-      dlog('Gemini OK with:', model);
-      return text;
-    }catch(e){
-      lastErr = e;
-      dlog('Gemini fail:', model, e.message);
-      if (/API key not valid/i.test(e.message) || /^HTTP 401/.test(e.message) || /^HTTP 403/.test(e.message)) throw e;
-    }
-  }
-  throw lastErr || new Error('সব মডেল ব্যর্থ');
-}
-
-function postProcessScannedMembers(){
-  const items=[];
-  for (let i=1;i<=5;i++){
-    const m=state.members[i];
-    if (m && (m.nameBn||m.nameEn) && m.dob) items.push({age:calcAge(m.dob)||0,gender:m.gender||'',member:Object.assign({},m)});
-  }
-  if (items.length<2) return;
-  const females=items.filter(x=>/নারী/.test(x.gender)), males=items.filter(x=>/পুরুষ/.test(x.gender));
-  if (!females.length || !males.length) return;
-  females.sort((a,b)=>b.age-a.age);
-  const m1=females[0];
-  const olderMales=males.filter(x=>x.age>m1.age).sort((a,b)=>b.age-a.age);
-  if (!olderMales.length) return;
-  const m2=olderMales[0];
-  const newM={};
-  newM[1]=Object.assign({},m1.member,{relation:'নিজ',gender:'নারী',marital:'বিবাহিত',religion:'ইসলাম'});
-  newM[2]=Object.assign({},m2.member,{relation:'স্বামী',marital:'বিবাহিত'});
-  const rem=items.filter(x=>x!==m1&&x!==m2).sort((a,b)=>a.age-b.age);
-  let ci=3;
-  for (const it of rem){ if (ci>5) break; newM[ci]=Object.assign({},it.member,{relation:it.gender==='পুরুষ'?'পুত্র':'কন্যা',marital:'অবিবাহিত'}); ci++; }
-  for (let i=1;i<=5;i++) if (!newM[i]) newM[i]=emptyMember(i);
-  state.members=newM;
-}
-
-async function runGeminiScan(){
-  if (state.scanning) return;
-  const key = String(state.geminiApiKey||'').replace(/[\u200b\u200c\u200d\s]/g,'').trim();
-  if (!key || key.length < 30){
-    state.scanStatus = '⚠ আগে সম্পূর্ণ API key দিন';
-    save(); renderBody();
-    return;
-  }
-  if (!state.scanImageBase64){
-    state.scanStatus = '⚠ আগে ছবি আপলোড করুন বা ক্যামেরা থেকে তুলুন';
-    save(); renderBody();
-    return;
-  }
-  state.scanning = true;
-  state.scanStatus = '⏳ Gemini স্ক্যান চলছে...';
-  save(); renderBody();
-  const st = $('st'); if (st) st.textContent = '⏳ Gemini স্ক্যান চলছে...';
-  try{
-    const text = await callGeminiVision(state.scanImageBase64);
-    state.scanResult = text;
-    const list = parseOcrText(text);
-    if (!list.length) throw new Error('OCR থেকে কোনো সদস্য পাওয়া যায়নি');
-    for (let i=1;i<=5;i++) state.members[i] = emptyMember(i);
-    list.forEach((o, i) => {
-      const k = Math.max(1, Math.min(5, o.memberIndex || i+1));
-      const merged = Object.assign({}, state.members[k]);
-      for (const [key, val] of Object.entries(o)){
-        if (val !== '' && val !== undefined && val !== null) merged[key] = val;
-      }
-      state.members[k] = merged;
-    });
-    postProcessScannedMembers();
-    for (let i=1;i<=5;i++) applyMemberRules(i);
-    applyChildParentFallback();
-    for (let i=1;i<=5;i++) state.applied[i] = isMemberComplete(i);
-    state.scanStatus = `✅ স্ক্যান সম্পন্ন — ${list.length} জন সদস্য লোড হয়েছে`;
-    if (st) st.textContent = `✅ ${list.length} জন সদস্য লোড ও রুল প্রয়োগ`;
-  }catch(e){
-    state.scanStatus = '❌ ' + e.message;
-    if (st) st.textContent = '❌ স্ক্যান ব্যর্থ: ' + e.message;
-    dlog('scan error:', e.message);
-  }finally{
-    state.scanning = false;
-    save(); renderStrip(); renderBody();
-  }
 }
 
 /* ================= PORTAL ENGINE ================= */
@@ -563,11 +371,14 @@ function setNativeValue(el, value){
 
 function getLabelOfWrap(wrap){
   if (!wrap) return '';
+  // Vuetify internal labels
   const inner = wrap.querySelector(':scope > label, :scope > .v-label');
   if (inner && spaceNorm(inner.textContent) && inner.textContent.trim().length > 2) {
+    // Skip very short labels that are option labels (হ্যাঁ/না)
     const t = spaceNorm(inner.textContent);
     if (!/^(হ্যাঁ|হ্যা|না|পুরুষ|নারী)$/.test(t)) return t;
   }
+  // Previous siblings chain
   let sib = wrap.previousElementSibling;
   for (let i=0;i<4 && sib;i++, sib=sib.previousElementSibling){
     if (sib.classList?.contains('v-input') && !sib.classList?.contains('v-input--selection-controls')) break;
@@ -575,6 +386,7 @@ function getLabelOfWrap(wrap){
     const l = sib.querySelector?.(':scope > label, label, .v-label');
     if (l && spaceNorm(l.textContent)) return spaceNorm(l.textContent);
   }
+  // Parent chain previous siblings
   let p = wrap.parentElement;
   for (let d=0; d<3 && p; d++, p=p.parentElement){
     const l = p.querySelector?.(':scope > label, :scope > span > label, :scope > .v-label');
@@ -586,6 +398,7 @@ function getLabelOfWrap(wrap){
       if (pl && spaceNorm(pl.textContent)) return spaceNorm(pl.textContent);
     }
   }
+  // Col-level direct label
   const col = wrap.closest('.col,.v-col,[class*="col-"],.fm-member-card,.v-card');
   if (col){
     for (const child of col.children){
@@ -603,6 +416,7 @@ function findFieldInContainer(container, labelRegexList){
   const regs = labelRegexList.map(r=>r instanceof RegExp?r:new RegExp(r,'i'));
   const wraps = [...container.querySelectorAll('.v-input, .keyboard-datepicker')];
   for (const wrap of wraps){
+    // Skip radio groups - handled separately
     if (wrap.classList.contains('v-input--radio-group')) continue;
     const label = getLabelOfWrap(wrap);
     if (!label) continue;
@@ -639,6 +453,7 @@ async function selectVuetifyOptionByWrap(wrapOrInput, optionText){
           return true;
         }catch{}
       }
+      // Log available options when miss
       dlog('select miss:', optionText, '| avail:', items.slice(0,8).map(it=>itText(it)).join(' / '));
     }
     if (wasDis) try{ vm.disabled = true; }catch{}
@@ -672,8 +487,11 @@ function findRadioGroupByKeyword(container, keywordRegex){
   if (!container) return null;
   const groups = [...container.querySelectorAll('.v-input--radio-group')];
   for (const g of groups){
+    // Collect question text from various sources
     let questionText = '';
+    // 1. Group's own text (works when question is inside)
     questionText += ' ' + (g.innerText || '');
+    // 2. Previous siblings (label with question)
     let prev = g.previousElementSibling;
     for (let i=0;i<3 && prev;i++, prev=prev.previousElementSibling){
       if (prev.classList?.contains('v-input--radio-group')) break;
@@ -681,6 +499,7 @@ function findRadioGroupByKeyword(container, keywordRegex){
       const l = prev.querySelector?.(':scope > label, label');
       if (l && l.textContent.trim().length > 2){ questionText += ' ' + l.textContent; break; }
     }
+    // 3. Parent's previous sibling
     let p = g.parentElement;
     for (let d=0;d<2 && p && questionText.trim().length < 5;d++,p=p.parentElement){
       let pp = p.previousElementSibling;
@@ -691,6 +510,7 @@ function findRadioGroupByKeyword(container, keywordRegex){
         if (l && l.textContent.trim().length > 2){ questionText += ' ' + l.textContent; break; }
       }
     }
+    // 4. Col parent's direct children before group
     const col = g.closest('.col,[class*="col-"]');
     if (col){
       for (const child of col.children){
@@ -818,15 +638,14 @@ async function fillStep4(){
   const list = [
     [/বিভাগ/, a.div, 'বিভাগ'], [/^জেলা/, a.dist, 'জেলা'], [/এলাকারধরন/, a.areaType, 'এলাকা'],
     [/^উপজেলা/, a.upazila, 'উপজেলা'], [/সাবলোকেশন/, a.subLoc, 'সাব'], [/^পৌরসভা/, a.pourashava, 'পৌরসভা'],
-    [/ওয়ার্ড|ওয়ার্ড/, a.wardNo, 'ওয়ার্ড']
+    [/ওয়ার্ড|ওয়ার্ড/, a.ward, 'ওয়ার্ড']
   ];
   for (const [re, val, key] of list){
     if (await trySetField(root, [re], val, key, tried)) n++;
     await sleep(160);
   }
-  if (await trySetField(root, [/বাড়ি\s*নং|বাড়ি\s*নম্বর|হাউস\s*নং|বাড়ি\s*নাম্বার/], a.houseNo, 'বাড়ি', tried)) n++;
   if (await trySetField(root, [/পোস্টকোড/], a.post, 'পোস্ট', tried)) n++;
-  if (await trySetField(root, [/গ্রাম|রোড|ব্লক|সেকশন/], a.village, 'গ্রাম', tried)) n++;
+  if (await trySetField(root, [/গ্রাম|বাড়ি|রোড|ব্লক|সেকশন/], a.village, 'গ্রাম', tried)) n++;
   if (a.sameAddress && clickCheckboxByLabel(root, /তথ্যসংগ্রহেরঠিকানাএকই/)) n++;
   dlog('step4:', tried.join(' | '));
   if (n===0) state.failedSteps[4] = 'ফিল্ড মেলেনি ['+tried.join(',')+']';
@@ -948,6 +767,8 @@ function getPortalMemberBlocks(){
 async function fillOnePortalMemberCard(card, idx){
   const m = state.members[idx]; if (!m) return 0;
   let n = 0;
+  
+  // Text fields - only fill non-disabled ones
   if (await setFieldByLabel(card, [/সম্পূর্ণনামবাংলায়|সম্পূর্ণনাম\(বাংলা\)|সম্পুর্ণনামবাংলায়/], m.nameBn)) n++;
   if (await setFieldByLabel(card, [/সম্পূর্ণনামইংরেজিতে|সম্পূর্ণনাম\(ইংরেজি\)/], m.nameEn)) n++;
   if (await setFieldByLabel(card, [/পিতারনাম\(বাংলা\)|পিতারনামবাংলা/], m.fatherBn)) n++;
@@ -956,6 +777,8 @@ async function fillOnePortalMemberCard(card, idx){
   if (m.motherEn && await setFieldByLabel(card, [/মাতারনাম\(ইংরেজি\)/], m.motherEn)) n++;
   if (await setFieldByLabel(card, [/জন্মতারিখ/], m.dob)) n++;
   if (await setFieldByLabel(card, [/জাতীয়পরিচিতিনম্বর|এনআইডি|জন্মনিবন্ধননম্বর/], m.idNo)) n++;
+  
+  // Select fields (these work even for member 1)
   if (await setFieldByLabel(card, [/খানাপ্রধানেরসাথেসম্পর্ক|^সম্পর্ক$/], m.relation)) n++;
   if (await setFieldByLabel(card, [/^লিঙ্গ/], m.gender)) n++;
   if (await setFieldByLabel(card, [/বৈবাহিকঅবস্থা/], m.marital)) n++;
@@ -965,12 +788,15 @@ async function fillOnePortalMemberCard(card, idx){
   if (await setFieldByLabel(card, [/জীবিকা|পেশা/], m.job)) n++;
   if (await setFieldByLabel(card, [/স্বাস্থ্যঅবস্থা|কর্মক্ষমতা/], m.health)) n++;
   if (await setFieldByLabel(card, [/বাৎসরিকআয়|বার্ষিকআয়|আয়/], m.income)) n++;
+  
+  // Radio groups (work even for member 1)
   if (setRadioGroupByKeyword(card, /পরিচয়পত্রেরধরন|পরিচয়পত্রেরধরন/, m.idType==='2'?/জন্ম/:/জাতীয়|এনআইডি/)) n++;
   if (setRadioGroupByKeyword(card, /বর্তমানেশিক্ষার্থী|শিক্ষার্থী/, m.isStudent==='হ্যাঁ'?/হ্যাঁ|হ্যা/:/না/)) n++;
   if (setRadioGroupByKeyword(card, /সরকারিচাকুরিজীবী|MPO/, /না/)) n++;
   if (setRadioGroupByKeyword(card, /সদস্যপ্রতিবন্ধীকিনা/, m.health==='প্রতিবন্ধী'?/হ্যাঁ|হ্যা/:/না/)) n++;
   if (setRadioGroupByKeyword(card, /সামাজিকনিরাপত্তাকর্মসূচি/, /না/)) n++;
   if (setRadioGroupByKeyword(card, /সমাজসেবাঅধিদপ্তর/, /না/)) n++;
+  
   return n;
 }
 
@@ -979,6 +805,7 @@ async function fillStep8(targetIdx=0){
   const blocks = getPortalMemberBlocks();
   let total = 0;
   if (!blocks.length){ dlog('Step8: no cards'); state.failedSteps[8]='সদস্য কার্ড পাওয়া যায়নি'; return 0; }
+  
   for (let cardIdx=0; cardIdx<blocks.length; cardIdx++){
     const memberNum = cardIdx+1;
     if (targetIdx>1 && memberNum!==targetIdx) continue;
@@ -1054,8 +881,12 @@ function paintShell(){
     .lbl{font-size:11.5px;font-weight:800;letter-spacing:.2px}
     .meta{font-size:10.5px;opacity:0.92;line-height:1.4}
     .muted{opacity:.6;font-style:italic}
+    
+    /* Mobile input */
     .mobile-input{width:100%;box-sizing:border-box;border:1.5px solid ${th.border};border-radius:12px;background:rgba(0,0,0,.28);color:#fff;padding:9px 12px;font-size:14px;font-weight:700;letter-spacing:.5px;text-align:center;outline:none}
     .mobile-input:focus{border-color:#fff;box-shadow:0 0 0 3px rgba(255,255,255,.2)}
+    
+    /* Member cards */
     .member-dashboard{background:linear-gradient(180deg,rgba(255,255,255,.14),rgba(255,255,255,.08));padding:10px}
     .mcard{background:rgba(255,255,255,.14);border:1.5px solid ${th.border};border-radius:14px;overflow:hidden;transition:all .2s;box-shadow:0 3px 10px rgba(0,0,0,.10)}
     .mcard.expanded{box-shadow:0 6px 18px rgba(0,0,0,.20)}
@@ -1087,9 +918,7 @@ function paintShell(){
     .bigbtn.sync-btn{background:linear-gradient(135deg,#007aff,#5856d6);box-shadow:0 8px 22px rgba(88,86,214,.42)}
     .chip{border:1px solid ${th.border};background:rgba(255,255,255,0.18);color:${th.ink};border-radius:999px;padding:5px 10px;font-size:11px;cursor:pointer;font-weight:700;transition:all .15s}
     .chip:active{transform:scale(.96)}
-    .chip:disabled{opacity:0.45;cursor:not-allowed}
     .chip.on{background:#fff;color:#0b2b1e}
-    .scan-preview{width:100%;max-height:150px;border-radius:10px;border:1px solid ${th.border};object-fit:contain;background:rgba(0,0,0,0.30);margin-top:4px}
     .ftr{display:flex;justify-content:space-between;align-items:center;padding:7px 12px;font-size:10.5px;background:rgba(0,0,0,0.32);border-top:1px solid ${th.border};gap:6px;font-weight:700}
     .hide{display:none!important}
     .warn-banner{padding:7px 10px;border-radius:10px;background:rgba(220,38,38,.24);border:1px solid #dc2626;color:#fff;font-weight:700;font-size:11.5px}
@@ -1097,12 +926,10 @@ function paintShell(){
     .diag button{border:0;border-radius:8px;padding:6px 10px;font-weight:700;cursor:pointer;margin-bottom:6px;background:#059669;color:#fff}
     .miniDock{position:fixed;right:14px;bottom:14px;display:none;align-items:center;gap:8px;padding:8px 14px;border-radius:999px;background:${th.accent};color:#fff;font-weight:800;font-size:12px;box-shadow:0 10px 24px rgba(0,0,0,.4);cursor:pointer;pointer-events:auto;border:1.5px solid #fff}
     .miniDock.show{display:flex}
-    .miniDock .miniPromptBtn{padding:4px 9px;border-radius:999px;background:rgba(255,255,255,.26);color:#fff;font-weight:800;font-size:10px;border:1px solid rgba(255,255,255,.5);cursor:pointer;transition:transform .1s}
-    .miniDock .miniPromptBtn:active{transform:scale(.94)}
   </style>
   <div class="wrap" id="wrap">
     <div class="hdr" id="drag">
-      <div class="brand"><span class="logo">A</span><span class="name">AL MUHID</span><span class="ver">PRO ${VERSION}</span></div>
+      <div class="brand"><span class="logo">A</span><span class="name">AL MUHID</span><span class="ver">PRO v7.2</span></div>
       <div class="tools">
         <span class="ibtn" id="tm">00:00</span>
         <select class="themeSel" id="themeSel">${THEME_KEYS.map(k=>`<option value="${k}" ${state.theme===k?'selected':''}>${k}</option>`).join('')}</select>
@@ -1119,12 +946,7 @@ function paintShell(){
     <div class="body" id="body"></div>
     <div class="ftr"><span id="st">প্রস্তুত</span><span id="countInfo">সম্পূর্ণ: ০/৫</span></div>
   </div>
-  <div class="miniDock" id="miniDock">
-    <span>A</span>
-    <span>AL MUHID</span>
-    <button class="miniPromptBtn" id="miniPromptBtn" title="প্রম্পট পূরন করুন">প্রম্পট পূরন করুন</button>
-    <span id="dockStep" style="background:rgba(255,255,255,.25);padding:1px 8px;border-radius:999px;">১</span>
-  </div>`;
+  <div class="miniDock" id="miniDock"><span>A</span><span>AL MUHID</span><span id="dockStep" style="background:rgba(255,255,255,.25);padding:1px 8px;border-radius:999px;">১</span></div>`;
   bindChrome();
   renderStrip();
   renderBody();
@@ -1158,17 +980,6 @@ function bindChrome(){
   $('zoomOut').onclick = ()=>{ state.scale=Math.max(70, state.scale-10); save(); $('wrap').style.transform=`scale(${state.scale/100})`; };
   $('minBtn').onclick = ()=>{ state.minimized=!state.minimized; save(); wrap.classList.toggle('hide', state.minimized); $('miniDock').classList.toggle('show', state.minimized); };
   $('miniDock').onclick = ()=>{ state.minimized=false; save(); wrap.classList.remove('hide'); $('miniDock').classList.remove('show'); };
-  $('miniPromptBtn').onclick = (e)=>{
-    e.stopPropagation();
-    state.minimized = false;
-    state.scannerHidden = false;
-    save();
-    const w = $('wrap'); if (w) w.classList.remove('hide');
-    const md = $('miniDock'); if (md) md.classList.remove('show');
-    copyText(makeOcrPrompt());
-    const st = $('st'); if (st) st.textContent = '✓ প্রম্পট কপি হয়েছে — ছবি দিন ও স্ক্যান করুন';
-    renderBody();
-  };
   $('closeBtn').onclick = ()=>{ host.remove(); };
   $('diagBtn').onclick = showDiagnostic;
 }
@@ -1177,18 +988,13 @@ function showDiagnostic(){
   const old = sr.querySelector('.diag'); if (old){ old.remove(); return; }
   const comp = getCompleteMemberIndices();
   const lines = [
-    '=== AL MUHID '+VERSION+' DIAGNOSTIC ===',
+    '=== AL MUHID v7.2 DIAGNOSTIC ===',
     'URL: '+location.href,
     'detectedStep: '+detectPageStep(),
     'completeMembers: '+JSON.stringify(comp),
     'portalBlocks: '+getPortalMemberBlocks().length,
     'failedSteps: '+JSON.stringify(state.failedSteps),
     'expandedMember: '+state.expandedMember,
-    'scanStatus: '+state.scanStatus,
-    'scanImageLoaded: '+(!!state.scanImageBase64),
-    'scannerHidden: '+state.scannerHidden,
-    'stepsHidden: '+state.stepsHidden,
-    'membersHidden: '+state.membersHidden,
     '',
     '--- Members ---',
     ...[1,2,3,4,5].map(i=>`#${i}: complete=${isMemberComplete(i)} age=${calcAge(state.members[i]?.dob)} idType=${state.members[i]?.idType} rel=${state.members[i]?.relation} gender=${state.members[i]?.gender} marital=${state.members[i]?.marital} rule=${state.members[i]?.ruleTag||'-'}`),
@@ -1205,7 +1011,6 @@ function showDiagnostic(){
 
 function renderStrip(){
   const s = $('strip'); if (!s) return;
-  s.classList.toggle('hide', !!state.stepsHidden);
   s.innerHTML = STEPS.map(x=>{
     const fail = state.failedSteps && state.failedSteps[x.id] ? 'fail' : '';
     return `<button class="sbtn ${x.noAutofill?'no-autofill':''} ${state.step===x.id?'active':''} ${fail}" data-step="${x.id}">${en2bn(x.id)}. ${x.name}</button>`;
@@ -1227,6 +1032,7 @@ function renderMemberCard(idx){
   const complete = isMemberComplete(idx);
   const expanded = state.expandedMember === idx;
   const c = MEMBER_COLORS[idx];
+  
   const summary = `
     <div class="mcard-head" data-mexpand="${idx}">
       <div class="mnum" style="background:${c.main}">${en2bn(idx)}</div>
@@ -1238,7 +1044,9 @@ function renderMemberCard(idx){
       <div class="mchev">${expanded ? '▾' : '▸'}</div>
     </div>
   `;
+  
   if (!expanded) return `<div class="mcard" data-mcard="${idx}">${summary}</div>`;
+  
   const editor = `
     <div class="mcard-body">
       ${m.idWarning ? `<div class="idwarn">⚠ ${m.idWarning}</div>` : ''}
@@ -1285,20 +1093,9 @@ function renderBody(){
   const ds = $('dockStep'); if (ds) ds.textContent = en2bn(state.step);
   body.classList.toggle('hide', state.minimized);
   if (state.minimized) return;
-
+  
   let html = '';
-
-  // 0. Controls card (visibility toggles)
-  html += `<div class="card">`;
-  html += `<div class="row between">`;
-  html += `<span class="lbl">🎛 দৃশ্যমানতা</span>`;
-  html += `<div class="row">`;
-  html += `<button class="chip ${!state.scannerHidden?'on':''}" id="tgsScanner">🤖 স্ক্যানার</button>`;
-  html += `<button class="chip ${!state.stepsHidden?'on':''}" id="tgsSteps">📋 ধাপ</button>`;
-  html += `<button class="chip ${!state.membersHidden?'on':''}" id="tgsMembers">👥 সদস্য</button>`;
-  html += `</div></div>`;
-  html += `</div>`;
-
+  
   // 1. Big action buttons
   html += `<div class="card">`;
   if (s.noAutofill){
@@ -1309,142 +1106,42 @@ function renderBody(){
     html += `<button class="bigbtn" id="bigBtn">⚡ এই ধাপ (${s.name}) ফিল করুন</button>`;
   }
   html += `</div>`;
-
-  // 2. Mobile input
+  
+  // 2. Mobile input - always visible
   html += `<div class="card">`;
   html += `<div class="lbl">📱 ধাপ ২ — খানাপ্রধানের মোবাইল নম্বর</div>`;
   html += `<input id="wMobile" class="mobile-input" inputmode="tel" placeholder="01XXXXXXXXX" value="${(state.area.mobile||'').replace(/"/g,'&quot;')}"/>`;
   html += `</div>`;
-
-  // 2b. Address (ward + house no)
-  html += `<div class="card">`;
-  html += `<div class="lbl">🏠 ঠিকানা — ওয়ার্ড ও বাড়ি নং</div>`;
-  html += `<div class="grid2">`;
-  html += `<div class="fbox"><label>ওয়ার্ড নং</label><input id="wWardNo" value="${(state.area.wardNo||'').replace(/"/g,'&quot;')}" placeholder="যেমন: ০২"/></div>`;
-  html += `<div class="fbox"><label>বাড়ি নং</label><input id="wHouseNo" value="${(state.area.houseNo||'').replace(/"/g,'&quot;')}" placeholder="যেমন: ১২/ক"/></div>`;
+  
+  // 3. Member dashboard
+  html += `<div class="card member-dashboard">`;
+  html += `<div class="between row">`;
+  html += `<span class="lbl">👥 সদস্য ড্যাশবোর্ড (${en2bn(getCompleteMemberIndices().length)}/${en2bn(5)} সম্পূর্ণ)</span>`;
+  html += `<div class="row"><button class="chip" id="parseOcrBtn">OCR Apply</button><button class="chip" id="promptBtn">Prompt কপি</button></div>`;
   html += `</div>`;
+  html += `<textarea id="ocrBox" placeholder="[MEMBER-1]...[/MEMBER-1] অথবা JSON পেস্ট করুন">${state.ocrRaw||''}</textarea>`;
+  for (let i = 1; i <= 5; i++) html += renderMemberCard(i);
   html += `</div>`;
-
-  // 2c. Gemini AI Scanner (conditional)
-  if (!state.scannerHidden){
-    const previewUrl = state.scanImageBase64 ? ('data:image/jpeg;base64,' + state.scanImageBase64) : '';
-    const scanBtnText = state.scanning ? '⏳ স্ক্যান চলছে...' : '🚀 স্ক্যান';
-    const scanBtnDisabled = state.scanning ? 'disabled' : '';
-    html += `<div class="card">`;
-    html += `<div class="row between">`;
-    html += `<span class="lbl">🤖 Gemini AI স্ক্যানার</span>`;
-    html += `<span class="meta">${state.scanImageBase64 ? '✓ ছবি লোড' : 'ছবি দিন'}</span>`;
-    html += `</div>`;
-    html += `<div class="meta">NID/জন্মনিবন্ধন সনের ছবি থেকে সব সদস্য অটো এক্সট্রাক্ট হবে</div>`;
-    html += `<div class="fbox"><label>Gemini API Key</label><input id="geminiKey" type="password" placeholder="AIza..." value="${escapeHtml(state.geminiApiKey||'')}"/></div>`;
-    html += `<div class="row">`;
-    html += `<button class="chip" id="pickImgBtn">📷 ছবি বাছুন</button>`;
-    html += `<button class="chip" id="camBtn">📸 ক্যামেরা</button>`;
-    html += `<button class="chip" id="scanBtn" ${scanBtnDisabled}>${scanBtnText}</button>`;
-    html += `<button class="chip" id="clearScanBtn">↻ Clear</button>`;
-    html += `</div>`;
-    html += `<input type="file" id="imgFile" accept="image/*" style="display:none"/>`;
-    html += `<input type="file" id="camFile" accept="image/*" capture="environment" style="display:none"/>`;
-    if (previewUrl) html += `<img src="${previewUrl}" class="scan-preview" alt="preview"/>`;
-    html += `<div id="scanStatus" class="meta">${escapeHtml(state.scanStatus||'')}</div>`;
-    html += `</div>`;
-  }
-
-  // 3. Member dashboard (conditional)
-  if (!state.membersHidden){
-    html += `<div class="card member-dashboard">`;
-    html += `<div class="between row">`;
-    html += `<span class="lbl">👥 সদস্য ড্যাশবোর্ড (${en2bn(getCompleteMemberIndices().length)}/${en2bn(5)} সম্পূর্ণ)</span>`;
-    html += `<div class="row"><button class="chip" id="parseOcrBtn">OCR Apply</button><button class="chip" id="promptBtn">Prompt কপি</button></div>`;
-    html += `</div>`;
-    html += `<textarea id="ocrBox" placeholder="[MEMBER-1]...[/MEMBER-1] অথবা JSON পেস্ট করুন">${state.ocrRaw||''}</textarea>`;
-    for (let i = 1; i <= 5; i++) html += renderMemberCard(i);
-    html += `</div>`;
-  }
-
+  
   body.innerHTML = html;
   bindBodyEvents();
 }
 
 function bindBodyEvents(){
   const body = $('body'); if (!body) return;
+  
+  // Big buttons
   const bigBtn = $('bigBtn'); if (bigBtn) bigBtn.onclick = runCurrentAutofill;
   const autoSyncAllBtn = $('autoSyncAllBtn'); if (autoSyncAllBtn) autoSyncAllBtn.onclick = autoSyncAll;
-
-  // Visibility toggles
-  const tgsScanner = $('tgsScanner');
-  if (tgsScanner) tgsScanner.onclick = ()=>{ state.scannerHidden = !state.scannerHidden; save(); renderBody(); };
-  const tgsSteps = $('tgsSteps');
-  if (tgsSteps) tgsSteps.onclick = ()=>{ state.stepsHidden = !state.stepsHidden; save(); renderStrip(); renderBody(); };
-  const tgsMembers = $('tgsMembers');
-  if (tgsMembers) tgsMembers.onclick = ()=>{ state.membersHidden = !state.membersHidden; save(); renderBody(); };
-
+  
+  // Mobile input
   const wm = $('wMobile');
   if (wm){
     wm.oninput = ()=>{ state.area.mobile = wm.value.trim(); save(); };
     wm.onchange = ()=>{ state.area.mobile = wm.value.replace(/[^\d+]/g,''); save(); };
   }
-
-  const wwn = $('wWardNo');
-  if (wwn){ wwn.oninput = ()=>{ state.area.wardNo = wwn.value.trim(); save(); }; }
-  const whn = $('wHouseNo');
-  if (whn){ whn.oninput = ()=>{ state.area.houseNo = whn.value.trim(); save(); }; }
-
-  // Scanner bindings
-  const gemKey = $('geminiKey');
-  if (gemKey){
-    gemKey.oninput = ()=>{ state.geminiApiKey = gemKey.value; save(); };
-    gemKey.onchange = ()=>{ state.geminiApiKey = gemKey.value.replace(/[\u200b\u200c\u200d\s]/g,'').trim(); save(); };
-  }
-  const pickBtn = $('pickImgBtn');
-  const imgFile = $('imgFile');
-  if (pickBtn && imgFile){
-    pickBtn.onclick = ()=>imgFile.click();
-    imgFile.onchange = async ()=>{
-      const f = imgFile.files && imgFile.files[0];
-      if (!f) return;
-      try{
-        const {base64} = await compressImage(f);
-        state.scanImageBase64 = base64;
-        state.scanStatus = '✓ ছবি লোড হয়েছে — স্ক্যান চাপুন';
-        save(); renderBody();
-        const st = $('st'); if (st) st.textContent = '✓ ছবি লোড হয়েছে';
-      }catch(e){
-        state.scanStatus = '❌ ' + e.message;
-        save(); renderBody();
-      }
-    };
-  }
-  const camBtn = $('camBtn');
-  const camFile = $('camFile');
-  if (camBtn && camFile){
-    camBtn.onclick = ()=>camFile.click();
-    camFile.onchange = async ()=>{
-      const f = camFile.files && camFile.files[0];
-      if (!f) return;
-      try{
-        const {base64} = await compressImage(f);
-        state.scanImageBase64 = base64;
-        state.scanStatus = '✓ ক্যামেরা থেকে ছবি লোড — স্ক্যান চাপুন';
-        save(); renderBody();
-        const st = $('st'); if (st) st.textContent = '✓ ক্যামেরা থেকে ছবি লোড হয়েছে';
-      }catch(e){
-        state.scanStatus = '❌ ' + e.message;
-        save(); renderBody();
-      }
-    };
-  }
-  const scanBtn = $('scanBtn');
-  if (scanBtn) scanBtn.onclick = runGeminiScan;
-  const clearBtn = $('clearScanBtn');
-  if (clearBtn) clearBtn.onclick = ()=>{
-    state.scanImageBase64 = '';
-    state.scanResult = '';
-    state.scanStatus = '';
-    save(); renderBody();
-    const st = $('st'); if (st) st.textContent = 'স্ক্যান ডেটা ক্লিয়ার';
-  };
-
+  
+  // OCR
   const ocrBox = $('ocrBox');
   if (ocrBox) ocrBox.oninput = ()=>{ state.ocrRaw = ocrBox.value; save(); };
   const parseBtn = $('parseOcrBtn');
@@ -1466,7 +1163,8 @@ function bindBodyEvents(){
   };
   const promptBtn = $('promptBtn');
   if (promptBtn) promptBtn.onclick = ()=>{ copyText(makeOcrPrompt()); $('st').textContent='Prompt কপি হয়েছে'; };
-
+  
+  // Member card expand
   body.querySelectorAll('[data-mexpand]').forEach(el=>{
     el.onclick = ()=>{
       const idx = +el.dataset.mexpand;
@@ -1474,7 +1172,8 @@ function bindBodyEvents(){
       save(); renderBody();
     };
   });
-
+  
+  // Member field changes
   body.querySelectorAll('[data-mf]').forEach(el=>{
     const parts = el.dataset.mf.split(':');
     const idx = +parts[0];
@@ -1505,7 +1204,8 @@ function bindBodyEvents(){
       };
     }
   });
-
+  
+  // Member auto fill / reset
   body.querySelectorAll('[data-mauto]').forEach(el=>{
     el.onclick = async ()=>{
       const idx = +el.dataset.mauto;
